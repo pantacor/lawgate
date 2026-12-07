@@ -7,7 +7,7 @@ version may change the API; the entry says how to migrate.
 
 ## [Unreleased]
 
-## [0.1.6] - unreleased
+## [0.1.6] - 2026-12-07
 
 ### Added
 
