@@ -42,6 +42,7 @@
 /cmd/lawgate/linked_arguments_test.go @highercomve
 /cmd/lawgate/lock.go @highercomve
 /cmd/lawgate/lock_overlay.go @highercomve
+/cmd/lawgate/lock_reapproval.go @highercomve
 /cmd/lawgate/lock_replay.go @highercomve
 /cmd/lawgate/lock_test.go @highercomve
 /cmd/lawgate/main.go @highercomve

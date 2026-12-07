@@ -147,8 +147,21 @@ not intended, undo the edit.
 
 `lawgate check --base` ran the law's tests as they were at the base commit
 against your code, and they failed. Your change breaks the behaviour the
-owner approved. Fix the code. If the law itself must change, ask the owner:
-the change needs a new proof and a new lock.
+owner approved. Fix the code. If the law itself must change, ask the owner.
+The change then needs new tests, a new lock (`lawgate lock`) and the owner's
+re-approval: a commit with `Rule-change-approves: <law>` and
+`Rule-change-approved-by: <owner>`. See *Replay the approved proofs* in the
+User Guide.
+
+### `<commit>: Rule-change-approves names <law>, which is not a law agreed at the base`
+
+A commit re-approves a law that the base does not agree. Check the spelling
+of the law's name. A new law has no base proof, so it needs no re-approval.
+
+### `<commit>: Rule-change-approves requires a Rule-change-approved-by audit trailer` (base replay)
+
+The base replay found a re-approval without the owner's trailer, and does
+not skip the law. Add `Rule-change-approved-by:` to the same commit.
 
 ### `law <name> was agreed at the base and is missing`
 

@@ -21,14 +21,24 @@ type baseReplay struct {
 	result    *moduleResult
 	candidate map[lawslock.ID]bool
 	read      lawslock.Reader
+	// lock is the candidate's proof lock and approvals the owner's
+	// re-approvals in BASE..HEAD.
+	lock      map[lawslock.ID]lawslock.Entry
+	approvals reapprovals
 }
 
-func checkBaseProofs(root, base string, laws []lawslock.Law, result *moduleResult) {
-	replay := baseReplay{root: root, result: result, candidate: make(map[lawslock.ID]bool)}
+func checkBaseProofs(root, base string, laws []lawslock.Law, lock []byte, result *moduleResult) {
+	replay := baseReplay{root: root, result: result, candidate: make(map[lawslock.ID]bool), lock: candidateEntries(lock)}
 	for _, law := range laws {
 		replay.candidate[law.ID] = true
 	}
-	err := rulechanges.ReadSnapshot(root, base, func(read func(string) ([]byte, error)) error {
+	approvals, err := readReapprovals(root, base)
+	if err != nil {
+		result.recordError(replayPhase, err)
+		return
+	}
+	replay.approvals = approvals
+	err = rulechanges.ReadSnapshot(root, base, func(read func(string) ([]byte, error)) error {
 		replay.read = read
 		return replay.run()
 	})
@@ -42,6 +52,9 @@ func (replay baseReplay) run() error {
 	if err != nil {
 		return err
 	}
+	for _, problem := range reapprovalProblems(replay.approvals, approved) {
+		replay.result.Verdicts = append(replay.result.Verdicts, verdict{replayPhase, failed, problem})
+	}
 	for _, law := range approved {
 		replay.check(law)
 	}
@@ -51,6 +64,9 @@ func (replay baseReplay) run() error {
 func (replay baseReplay) check(law lawslock.ApprovedLaw) {
 	if !replay.candidate[law.Entry.ID] {
 		replay.checkRemoval(law.Entry)
+		return
+	}
+	if replay.reapproved(law.Entry) {
 		return
 	}
 	if len(law.Entry.Tests) == 0 {
@@ -63,6 +79,18 @@ func (replay baseReplay) check(law lawslock.ApprovedLaw) {
 	}
 	detail := fmt.Sprintf("%s (%s, %s)", law.Entry.Law, law.Entry.Module, law.Entry.Document)
 	replay.result.Verdicts = append(replay.result.Verdicts, verdict{replayPhase, passed, detail})
+}
+
+// reapproved passes a law without replaying its base proof when a commit of
+// the change re-approves it and the candidate's lock pins a new proof.
+func (replay baseReplay) reapproved(entry lawslock.Entry) bool {
+	approval, named := replay.approvals.laws[entry.Law]
+	if !named || !proofChanged(entry, replay.lock) {
+		return false
+	}
+	detail := fmt.Sprintf("%s (%s, %s): proof re-approved by %s in %s", entry.Law, entry.Module, entry.Document, approval.owner, approval.commit)
+	replay.result.Verdicts = append(replay.result.Verdicts, verdict{replayPhase, passed, detail})
+	return true
 }
 
 func (replay baseReplay) checkRemoval(entry lawslock.Entry) {

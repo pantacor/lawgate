@@ -7,6 +7,20 @@ version may change the API; the entry says how to migrate.
 
 ## [Unreleased]
 
+## [0.1.6] - unreleased
+
+### Added
+
+- `check --base`: the owner can re-approve a law's proof in the change that
+  alters it. The base replay skips a law when a commit of the change carries
+  `Rule-change-approves: <law>` with `Rule-change-approved-by: <owner>` and
+  the candidate's `LAWS.lock` pins a new proof for it. The verdict is a pass
+  that says `proof re-approved by <owner> in <commit>`. The law's new tests,
+  its mutation and the lock still run. A trailer with an unchanged lock entry
+  skips nothing; a trailer that names a law not agreed at the base, or one
+  without `Rule-change-approved-by`, fails. A value that looks like a commit
+  ID still approves an earlier commit, as before.
+
 ## [0.1.5] - 2026-11-27
 
 ### Added

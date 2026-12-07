@@ -352,6 +352,26 @@ your changed code. They must pass. Try it before you push:
 lawgate check --base origin/main
 ```
 
+When the owner decides that a law's behaviour changes, the old proof fails
+against the new code. The owner re-approves the new proof in the same
+change:
+
+1. Change the law's tests to check the new behaviour, and change the code.
+2. Run `lawgate lock`, so `LAWS.lock` pins the new proof.
+3. Add both trailers on a commit of the change, one law per trailer or a
+   comma-separated list:
+
+   ```
+   Rule-change-approves: never-overspend
+   Rule-change-approved-by: @owner
+   ```
+
+The replay then skips that law and says `proof re-approved by @owner in
+<commit>`. If the lock entry did not change, the replay runs as usual. Only
+the owner adds the trailers: the lock is a rule file, so the owner's review
+of the change is the approval, and `rule-changes` checks it when
+`require_approval` is on.
+
 ### Node tests and scripts
 
 Node tests and scripts do not have subjects yet. Read the `LAWGATE_BITE`

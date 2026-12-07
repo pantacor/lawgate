@@ -258,6 +258,23 @@ candidate:    proof (edited?)   +  code (changed)
 replay:       proof from base   +  code from candidate   must pass
 ```
 
+Sometimes the owner decides that a law's behaviour changes, and the old
+proof must fail. The owner then re-approves the new proof. The replay skips
+a law, and reports a pass that names the owner and the commit, when both
+hold:
+
+- A commit between the base and `HEAD` carries `Rule-change-approves:
+  <law>` and `Rule-change-approved-by: <owner>`.
+- The candidate's `LAWS.lock` pins another proof for that law than the
+  base's lock.
+
+The rest of the check still runs for that law: its new tests, the mutation
+of its subject and the lock. A trailer alone skips nothing, and a trailer
+that names a law not agreed at the base fails. The trailer is an audit
+note, not the approval. `LAWS.lock` is a rule file, so the owner reviews
+the change (CODEOWNERS), and with `require_approval` `rule-changes` checks
+that approval in CI.
+
 ## Node tests and scripts
 
 Node tests and scripts have no subject and no mutation yet. The gate reruns

@@ -43,8 +43,9 @@ yet. It lists:
 - **Rule changes**: the commits that touch a rule file, as `rulechanges`
   classifies them (the same list `lawgate rule-files` prints), and whether
   each carries a `Rule-change-approved-by:` trailer or a later commit's
-  `Rule-change-approves:`. The trailer is an audit note: the approval is
-  the owner's approval on the pull request or merge request, which
+  `Rule-change-approves:` (a value that names a law instead re-approves
+  that law's proof in the base replay). The trailer is an audit note: the
+  approval is the owner's approval on the pull request or merge request, which
   `lawgate rule-changes` checks in CI when `require_approval` is on.
 - **Proof lock**: when the branch changes `LAWS.lock`, which laws' proofs or
   subjects changed. Each needs the owner's review.
