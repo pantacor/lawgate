@@ -118,7 +118,7 @@ func checkAnchoredProofs(root, base string, config inventory.Config, result *mod
 	}
 	checkProofLock(root, name, data, laws, errors.Join(err, collectErr), result)
 	if base != "" && collectErr == nil {
-		checkBaseProofs(root, base, laws, result)
+		checkBaseProofs(root, base, laws, data, result)
 	}
 }
 
