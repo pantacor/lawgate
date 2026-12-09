@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"regexp"
 	"slices"
 	"strings"
@@ -307,6 +308,18 @@ func (repo history) rulesAt(commit string, cache map[string]map[string]bool) (ma
 	return result.rules, nil
 }
 
+// readObject reads one regular blob of a commit's tree. A name the commit
+// does not hold at all is fs.ErrNotExist; a link or a directory is refused.
+func readObject(repo history, objects map[string]string, links map[string]bool, name string) ([]byte, error) {
+	if id, ok := objects[name]; ok {
+		return repo.blobs(id)
+	}
+	if _, listed := links[name]; !listed {
+		return nil, fmt.Errorf("rule input %q is not in the commit: %w", name, fs.ErrNotExist)
+	}
+	return nil, fmt.Errorf("rule input %q is not a regular Git blob", name)
+}
+
 func (repo history) sourceAt(commit string) (sourceTree, error) {
 	raw, err := repo.command("ls-tree", "-r", "-z", commit)
 	if err != nil {
@@ -328,11 +341,7 @@ func (repo history) sourceAt(commit string) (sourceTree, error) {
 		}
 	}
 	tree := sourceTree{root: repo.root, paths: paths, links: links, read: func(name string) ([]byte, error) {
-		id, ok := objects[name]
-		if !ok {
-			return nil, fmt.Errorf("rule input %q is not a regular Git blob", name)
-		}
-		return repo.blobs(id)
+		return readObject(repo, objects, links, name)
 	}}
 	return tree, nil
 }

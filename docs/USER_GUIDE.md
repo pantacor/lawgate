@@ -388,7 +388,8 @@ base that still has the lock on, `check --base` fails, so a change cannot
 turn the lock off for itself unseen. `lawgate check` still runs every law,
 its tests and the mutation of each subject; its summary says the lock is
 off, and it fails if a lock file is left behind. `lawgate lock`
-refuses to write one. Leave out `owner` as well to drop the CODEOWNERS
+refuses to write one. To turn the lock back on, remove `proof_lock` (or set
+it to `true`) and run `lawgate lock`. Leave out `owner` as well to drop the CODEOWNERS
 check; the README's *How strict* section lists every switch.
 
 ### Node tests and scripts

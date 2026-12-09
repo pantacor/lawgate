@@ -419,7 +419,10 @@ lock, and a lock file left behind fails the check: delete it. A change may
 not turn the lock off for itself: `check --base` fails when the base still
 has the lock on, so the change that turns it off is checked without
 `--base` and reviewed like any other rule change. Once the lock is off at
-the base, `--base` is harmless: there is nothing to replay.
+the base, `--base` is harmless: there is nothing to replay. To turn the
+lock back on, set `"proof_lock": true` (or remove it) and run `lawgate
+lock`; that change passes `--base`, and later changes are replayed against
+the new lock.
 
 ### Node tests and scripts
 

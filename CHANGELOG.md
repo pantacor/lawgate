@@ -14,11 +14,11 @@ version may change the API; the entry says how to migrate.
   replays the base proofs, notes in the summary that the lock is off, and
   fails a lock file left behind; `lock` refuses to write one. `check
   --base` fails when the base still has the lock on, so a change cannot
-  turn it off for itself. The laws,
-  their tests and the mutation of each subject still run. The README's
-  *How strict* section lists every switch. To adopt it, set
-  `"proof_lock": false`, delete `LAWS.lock` and check that change without
-  `--base`.
+  turn it off for itself; against a base with the lock off it replays
+  nothing, so turning the lock back on passes. The laws, their tests and
+  the mutation of each subject still run. The README's *How strict*
+  section lists every switch. To adopt it, set `"proof_lock": false`,
+  delete `LAWS.lock` and check that change without `--base`.
 
 ## [0.1.6] - 2026-12-07
 

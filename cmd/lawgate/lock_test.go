@@ -281,3 +281,30 @@ func TestProofLockOffRefusesTurningItOffAgainstALockedBase(t *testing.T) {
 		t.Fatalf("the change that turns the lock off, checked without --base: %v", err)
 	}
 }
+
+func TestProofLockTurnedBackOnChecksAgainstAnUnlockedBase(t *testing.T) {
+	root := lockOffFixture(t)
+	base := commitAnchoredFixture(t, root)
+	writeFixture(t, root, "lawgate.json", `{"modules":[{"path":".","language":"go","laws":"LAWS.md","machines":false}]}`)
+	writeAnchoredLock(t, root)
+	if err := run(anchoredCheckArgs(root, base), io.Discard); err != nil {
+		t.Fatalf("turning the lock back on against a base that had it off: %v", err)
+	}
+}
+
+func TestProofLockOffAcceptsABaseWithoutAnInventory(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, "README.md", "before lawgate\n")
+	base := commitAnchoredFixture(t, root)
+	adopted := lockOffFixture(t)
+	for _, name := range []string{"lawgate.json", "go.mod", "LAWS.md", "wallet.go", "wallet_test.go", "helper_test.go"} {
+		data, err := os.ReadFile(adopted + "/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeFixture(t, root, name, string(data))
+	}
+	if err := run(anchoredCheckArgs(root, base), io.Discard); err != nil {
+		t.Fatalf("adopting lawgate with the lock off against a base without lawgate.json: %v", err)
+	}
+}

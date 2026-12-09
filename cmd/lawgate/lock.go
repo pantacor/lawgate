@@ -148,8 +148,12 @@ func checkLockOff(root, base, name string, result *moduleResult) []string {
 }
 
 func lockOffProblem(root, base, name string) string {
-	if _, err := os.Lstat(filepath.Join(root, name)); !errors.Is(err, fs.ErrNotExist) {
+	_, statErr := os.Lstat(filepath.Join(root, name))
+	if statErr == nil {
 		return fmt.Sprintf("%s: the proof lock is off (proof_lock is false in %s), so this file is not checked; delete it, or turn the lock on", name, inventory.Filename)
+	}
+	if !errors.Is(statErr, fs.ErrNotExist) {
+		return fmt.Sprintf("%s: %v", name, statErr)
 	}
 	if base == "" {
 		return ""
@@ -165,13 +169,17 @@ func lockOffProblem(root, base, name string) string {
 }
 
 // baseKeepsLock reports whether the base commit's lawgate.json keeps the
-// proof lock on. A base without a readable lawgate.json has no lock to keep.
+// proof lock on. A base without lawgate.json has no lock to keep; any other
+// read error is returned, so the check fails closed.
 func baseKeepsLock(root, base string) (bool, error) {
 	keeps := false
 	err := rulechanges.ReadSnapshot(root, base, func(read func(string) ([]byte, error)) error {
 		data, readErr := read(inventory.Filename)
-		if readErr != nil {
+		if errors.Is(readErr, fs.ErrNotExist) {
 			return nil
+		}
+		if readErr != nil {
+			return readErr
 		}
 		config, err := inventory.Decode(bytes.NewReader(data))
 		keeps = err == nil && config.ProofLockOn()
