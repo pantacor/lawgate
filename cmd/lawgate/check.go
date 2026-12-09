@@ -106,7 +106,7 @@ func check(root, directory, base string) error {
 	recordRepositoryProblems(&repo, freshnessLaw, generationProblems)
 	done()
 	done = progress.timed("proof lock%s", lockLabel(config, base))
-	checkAnchoredProofs(root, base, config, &repo)
+	notes = append(notes, checkAnchoredProofs(root, base, config, &repo)...)
 	done()
 	if len(repo.Verdicts) > 0 {
 		results = append(results, repo)

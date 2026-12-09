@@ -233,9 +233,13 @@ func TestProofLockOffChecksWithoutALock(t *testing.T) {
 	if err := run(anchoredCheckArgs(root), &output); err != nil {
 		t.Fatalf("check without a lock, with the lock off: %v", err)
 	}
-	assertReport(t, strings.TrimSpace(output.String()), "laws-summary.md", "proof_lock is false")
+	directory := strings.TrimSpace(output.String())
+	assertReport(t, directory, "laws-summary.md", "The proof lock is off (proof_lock is false")
 }
 
+// TestProofLockOffDoesNotReplayTheBase: the same broken wallet that
+// TestAnchoredReplayUsesBaseProof rejects with the lock on passes when the
+// base already had the lock off.
 func TestProofLockOffDoesNotReplayTheBase(t *testing.T) {
 	root := lockOffFixture(t)
 	base := commitAnchoredFixture(t, root)
@@ -261,5 +265,19 @@ func TestProofLockOffRefusesToWriteALock(t *testing.T) {
 	}
 	if _, statErr := os.Stat(root + "/LAWS.lock"); statErr == nil {
 		t.Fatal("lock wrote a lock file with the lock off")
+	}
+}
+
+func TestProofLockOffRefusesTurningItOffAgainstALockedBase(t *testing.T) {
+	root := anchoredFixture(t)
+	base := commitAnchoredFixture(t, root)
+	writeFixture(t, root, "lawgate.json", lockOffConfig)
+	if err := os.Remove(root + "/LAWS.lock"); err != nil {
+		t.Fatal(err)
+	}
+	directory := expectAnchoredCheckFailure(t, root, base)
+	assertReport(t, directory, "laws-summary.md", "turns the proof lock off")
+	if err := run(anchoredCheckArgs(root), io.Discard); err != nil {
+		t.Fatalf("the change that turns the lock off, checked without --base: %v", err)
 	}
 }

@@ -11,11 +11,14 @@ version may change the API; the entry says how to migrate.
 
 - `proof_lock` in `lawgate.json` (default `true`). `false` turns the proof
   lock and the base replay off: `check` neither reads `LAWS.lock` nor
-  replays the base proofs with `--base`, reports the lock as skipped, and
-  fails a lock file left behind; `lock` refuses to write one. The laws,
+  replays the base proofs, notes in the summary that the lock is off, and
+  fails a lock file left behind; `lock` refuses to write one. `check
+  --base` fails when the base still has the lock on, so a change cannot
+  turn it off for itself. The laws,
   their tests and the mutation of each subject still run. The README's
   *How strict* section lists every switch. To adopt it, set
-  `"proof_lock": false`, delete `LAWS.lock` and drop `--base` from CI.
+  `"proof_lock": false`, delete `LAWS.lock` and check that change without
+  `--base`.
 
 ## [0.1.6] - 2026-12-07
 

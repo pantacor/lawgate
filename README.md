@@ -415,9 +415,11 @@ Each part of the gate that needs a human or a ceremony is a switch in
 
 The laws, their tests, the machine laws and the mutation of each subject
 run in both. With `"proof_lock": false`, `lawgate lock` refuses to write a
-lock and a lock file left behind fails the check: delete it. Turning the
-lock off is a change to `lawgate.json`, a rule file, so it goes through the
-same review as any other rule change.
+lock, and a lock file left behind fails the check: delete it. A change may
+not turn the lock off for itself: `check --base` fails when the base still
+has the lock on, so the change that turns it off is checked without
+`--base` and reviewed like any other rule change. Once the lock is off at
+the base, `--base` is harmless: there is nothing to replay.
 
 ### Node tests and scripts
 

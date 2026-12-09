@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"flag"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"github.com/pantacor/lawgate/gosource"
 	"github.com/pantacor/lawgate/inventory"
 	"github.com/pantacor/lawgate/lawslock"
+	"github.com/pantacor/lawgate/rulechanges"
 )
 
 var errProofLockOff = fmt.Errorf("the proof lock is off (proof_lock is false in %s): there is no lock to write", inventory.Filename)
@@ -110,10 +112,11 @@ func lockDestination(root, name string) (lawslock.Lock, error) {
 	return lock, nil
 }
 
-func checkAnchoredProofs(root, base string, config inventory.Config, result *moduleResult) {
+// checkAnchoredProofs checks the proof lock and, with a base, replays the
+// base proofs. It returns the notes for the summary.
+func checkAnchoredProofs(root, base string, config inventory.Config, result *moduleResult) []string {
 	if !config.ProofLockOn() {
-		checkLockOff(root, config.LockPath(), result)
-		return
+		return checkLockOff(root, base, config.LockPath(), result)
 	}
 	read := checkedSource(root)
 	laws, collectErr := lawslock.Collect(config, read)
@@ -123,23 +126,58 @@ func checkAnchoredProofs(root, base string, config inventory.Config, result *mod
 	// Existing local inventories may opt in by naming a subject or a gap.
 	legacy := config.Lock == "" && base == "" && !slices.ContainsFunc(laws, requiresLock)
 	if missing && legacy {
-		return
+		return nil
 	}
 	checkProofLock(root, name, data, laws, errors.Join(err, collectErr), result)
 	if base != "" && collectErr == nil {
 		checkBaseProofs(root, base, laws, data, result)
 	}
+	return nil
 }
 
-// checkLockOff records that the proof lock is off, and fails a lock file
-// left behind: nothing checks it any more, so it would only mislead a reader.
-func checkLockOff(root, name string, result *moduleResult) {
-	off := verdict{"proof lock", skipped, fmt.Sprintf("off: proof_lock is false in %s", inventory.Filename)}
-	if _, err := os.Lstat(filepath.Join(root, name)); !errors.Is(err, fs.ErrNotExist) {
-		off.Status = failed
-		off.Detail = fmt.Sprintf("%s: the proof lock is off (proof_lock is false in %s), so this file is not checked; delete it, or turn the lock on", name, inventory.Filename)
+// checkLockOff notes that the proof lock is off. It fails a lock file left
+// behind, which nothing checks any more, and a change checked against a
+// base that keeps the lock on: a change may not turn the lock off for
+// itself.
+func checkLockOff(root, base, name string, result *moduleResult) []string {
+	if problem := lockOffProblem(root, base, name); problem != "" {
+		result.Verdicts = append(result.Verdicts, verdict{Name: "proof lock", Status: failed, Detail: problem})
+		return nil
 	}
-	result.Verdicts = append(result.Verdicts, off)
+	return []string{fmt.Sprintf("The proof lock is off (proof_lock is false in %s): no lock is checked and no base proof is replayed.", inventory.Filename)}
+}
+
+func lockOffProblem(root, base, name string) string {
+	if _, err := os.Lstat(filepath.Join(root, name)); !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Sprintf("%s: the proof lock is off (proof_lock is false in %s), so this file is not checked; delete it, or turn the lock on", name, inventory.Filename)
+	}
+	if base == "" {
+		return ""
+	}
+	keeps, err := baseKeepsLock(root, base)
+	if err != nil {
+		return fmt.Sprintf("reading %s at %s: %v", inventory.Filename, base, err)
+	}
+	if keeps {
+		return fmt.Sprintf("this change turns the proof lock off, but %s keeps it on at %s, so --base would replay nothing: check the change that turns it off without --base, and have the owner review it", inventory.Filename, base)
+	}
+	return ""
+}
+
+// baseKeepsLock reports whether the base commit's lawgate.json keeps the
+// proof lock on. A base without a readable lawgate.json has no lock to keep.
+func baseKeepsLock(root, base string) (bool, error) {
+	keeps := false
+	err := rulechanges.ReadSnapshot(root, base, func(read func(string) ([]byte, error)) error {
+		data, readErr := read(inventory.Filename)
+		if readErr != nil {
+			return nil
+		}
+		config, err := inventory.Decode(bytes.NewReader(data))
+		keeps = err == nil && config.ProofLockOn()
+		return err
+	})
+	return keeps, err
 }
 
 func requiresLock(law lawslock.Law) bool {

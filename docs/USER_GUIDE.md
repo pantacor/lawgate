@@ -383,9 +383,11 @@ like any other diff, turns them off:
 { "proof_lock": false, "modules": [ ... ] }
 ```
 
-Then delete `LAWS.lock` and drop `--base` from CI. `lawgate check` still
-runs every law, its tests and the mutation of each subject; it reports the
-lock as skipped and fails if a lock file is left behind. `lawgate lock`
+Then delete `LAWS.lock`, and check this change without `--base`: against a
+base that still has the lock on, `check --base` fails, so a change cannot
+turn the lock off for itself unseen. `lawgate check` still runs every law,
+its tests and the mutation of each subject; its summary says the lock is
+off, and it fails if a lock file is left behind. `lawgate lock`
 refuses to write one. Leave out `owner` as well to drop the CODEOWNERS
 check; the README's *How strict* section lists every switch.
 
