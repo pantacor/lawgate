@@ -7,6 +7,8 @@ version may change the API; the entry says how to migrate.
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-09
+
 ### Added
 
 - `proof_lock` in `lawgate.json` (default `true`). `false` turns the proof
