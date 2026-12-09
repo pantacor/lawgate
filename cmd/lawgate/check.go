@@ -105,8 +105,8 @@ func check(root, directory, base string) error {
 	recordRepositoryProblems(&repo, "machine inventory", machineProblems)
 	recordRepositoryProblems(&repo, freshnessLaw, generationProblems)
 	done()
-	done = progress.timed("proof lock%s", replayLabel(base))
-	checkAnchoredProofs(root, base, config, &repo)
+	done = progress.timed("proof lock%s", lockLabel(config, base))
+	notes = append(notes, checkAnchoredProofs(root, base, config, &repo)...)
 	done()
 	if len(repo.Verdicts) > 0 {
 		results = append(results, repo)
@@ -118,6 +118,13 @@ func check(root, directory, base string) error {
 		return errors.Join(reportErrors, fmt.Errorf("law checks failed; see %s", directory))
 	}
 	return reportErrors
+}
+
+func lockLabel(config inventory.Config, base string) string {
+	if !config.ProofLockOn() {
+		return " (off)"
+	}
+	return replayLabel(base)
 }
 
 func replayLabel(base string) string {

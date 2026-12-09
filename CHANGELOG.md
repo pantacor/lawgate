@@ -7,6 +7,26 @@ version may change the API; the entry says how to migrate.
 
 ## [Unreleased]
 
+### Added
+
+- `proof_lock` in `lawgate.json` (default `true`). `false` turns the proof
+  lock and the base replay off: `check` neither reads `LAWS.lock` nor
+  replays the base proofs, notes in the summary that the lock is off, and
+  fails a lock file left behind; `lock` refuses to write one. `check
+  --base` fails when the base still has the lock on, so a change cannot
+  turn it off for itself; against a base with the lock off it replays
+  nothing, so turning the lock back on passes. The laws, their tests and
+  the mutation of each subject still run. The README's *How strict*
+  section lists every switch. To adopt it, set `"proof_lock": false`,
+  delete `LAWS.lock` and check that change without `--base`.
+
+### Changed
+
+- Reading a commit (the base of `check --base`, `rule-changes`) reports a
+  file the commit does not hold as `fs.ErrNotExist`. A configured law
+  document missing at the base is therefore skipped, as it already was in
+  the working tree, instead of failing as "not a regular Git blob".
+
 ## [0.1.6] - 2026-12-07
 
 ### Added

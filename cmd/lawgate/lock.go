@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"flag"
 	"fmt"
@@ -13,7 +14,10 @@ import (
 	"github.com/pantacor/lawgate/gosource"
 	"github.com/pantacor/lawgate/inventory"
 	"github.com/pantacor/lawgate/lawslock"
+	"github.com/pantacor/lawgate/rulechanges"
 )
+
+var errProofLockOff = errors.New("the proof lock is off (proof_lock is false in " + inventory.Filename + "): there is no lock to write")
 
 func lockCommand(arguments []string, output io.Writer) error {
 	flags := flag.NewFlagSet("lock", flag.ContinueOnError)
@@ -31,6 +35,9 @@ func lockCommand(arguments []string, output io.Writer) error {
 	config, err := inventory.Load(root)
 	if err != nil {
 		return err
+	}
+	if !config.ProofLockOn() {
+		return errProofLockOff
 	}
 	read := checkedSource(root)
 	laws, err := lawslock.Collect(config, read)
@@ -105,7 +112,12 @@ func lockDestination(root, name string) (lawslock.Lock, error) {
 	return lock, nil
 }
 
-func checkAnchoredProofs(root, base string, config inventory.Config, result *moduleResult) {
+// checkAnchoredProofs checks the proof lock and, with a base, replays the
+// base proofs. It returns the notes for the summary.
+func checkAnchoredProofs(root, base string, config inventory.Config, result *moduleResult) []string {
+	if !config.ProofLockOn() {
+		return checkLockOff(root, base, config.LockPath(), result)
+	}
 	read := checkedSource(root)
 	laws, collectErr := lawslock.Collect(config, read)
 	name := config.LockPath()
@@ -114,12 +126,66 @@ func checkAnchoredProofs(root, base string, config inventory.Config, result *mod
 	// Existing local inventories may opt in by naming a subject or a gap.
 	legacy := config.Lock == "" && base == "" && !slices.ContainsFunc(laws, requiresLock)
 	if missing && legacy {
-		return
+		return nil
 	}
 	checkProofLock(root, name, data, laws, errors.Join(err, collectErr), result)
 	if base != "" && collectErr == nil {
 		checkBaseProofs(root, base, laws, data, result)
 	}
+	return nil
+}
+
+// checkLockOff notes that the proof lock is off. It fails a lock file left
+// behind, which nothing checks any more, and a change checked against a
+// base that keeps the lock on: a change may not turn the lock off for
+// itself.
+func checkLockOff(root, base, name string, result *moduleResult) []string {
+	if problem := lockOffProblem(root, base, name); problem != "" {
+		result.Verdicts = append(result.Verdicts, verdict{Name: "proof lock", Status: failed, Detail: problem})
+		return nil
+	}
+	return []string{fmt.Sprintf("The proof lock is off (proof_lock is false in %s): no lock is checked and no base proof is replayed.", inventory.Filename)}
+}
+
+func lockOffProblem(root, base, name string) string {
+	_, statErr := os.Lstat(filepath.Join(root, name))
+	if statErr == nil {
+		return fmt.Sprintf("%s: the proof lock is off (proof_lock is false in %s), so this file is not checked; delete it, or turn the lock on", name, inventory.Filename)
+	}
+	if !errors.Is(statErr, fs.ErrNotExist) {
+		return fmt.Sprintf("%s: %v", name, statErr)
+	}
+	if base == "" {
+		return ""
+	}
+	keeps, err := baseKeepsLock(root, base)
+	if err != nil {
+		return fmt.Sprintf("reading %s at %s: %v", inventory.Filename, base, err)
+	}
+	if keeps {
+		return fmt.Sprintf("this change turns the proof lock off, but %s keeps it on at %s, so --base would replay nothing: check the change that turns it off without --base, and have the owner review it", inventory.Filename, base)
+	}
+	return ""
+}
+
+// baseKeepsLock reports whether the base commit's lawgate.json keeps the
+// proof lock on. A base without lawgate.json has no lock to keep; any other
+// read error is returned, so the check fails closed.
+func baseKeepsLock(root, base string) (bool, error) {
+	keeps := false
+	err := rulechanges.ReadSnapshot(root, base, func(read func(string) ([]byte, error)) error {
+		data, readErr := read(inventory.Filename)
+		if errors.Is(readErr, fs.ErrNotExist) {
+			return nil
+		}
+		if readErr != nil {
+			return readErr
+		}
+		config, err := inventory.Decode(bytes.NewReader(data))
+		keeps = err == nil && config.ProofLockOn()
+		return err
+	})
+	return keeps, err
 }
 
 func requiresLock(law lawslock.Law) bool {

@@ -13,7 +13,9 @@ type ApprovedLaw struct {
 	Entry Entry
 }
 
-// Approved reads the base inventory, law documents and lock from the same commit.
+// Approved reads the base inventory, law documents and lock from the same
+// commit. A base with the proof lock off approved no proofs: there is
+// nothing to replay.
 func Approved(read Reader) ([]ApprovedLaw, error) {
 	configData, err := read(inventory.Filename)
 	if err != nil {
@@ -22,6 +24,9 @@ func Approved(read Reader) ([]ApprovedLaw, error) {
 	config, err := inventory.Decode(bytes.NewReader(configData))
 	if err != nil {
 		return nil, err
+	}
+	if !config.ProofLockOn() {
+		return nil, nil
 	}
 	laws, err := Collect(config, read)
 	if err != nil {

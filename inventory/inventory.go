@@ -52,6 +52,12 @@ type Config struct {
 	// pull or merge request behind every rule-file change. rule-changes
 	// reads it at BASE, so a change cannot switch it off for itself.
 	RequireApproval bool `json:"require_approval,omitempty"`
+	// ProofLock turns the proof lock on or off; it is on when absent. With
+	// it off, check neither reads the lock nor replays the base commit's
+	// proofs, lock refuses to write one, and a lock file left behind fails
+	// the check. The laws, their tests and the mutation of each subject
+	// still run.
+	ProofLock *bool `json:"proof_lock,omitempty"`
 }
 
 // Command overrides are argv arrays. Machine commands receive -laws -junit FILE.
@@ -130,6 +136,12 @@ func (config Config) validateGateFiles() error {
 	return nil
 }
 
+// ProofLockOn reports whether the proof lock is on: it is unless
+// proof_lock is false.
+func (config Config) ProofLockOn() bool {
+	return config.ProofLock == nil || *config.ProofLock
+}
+
 // LockPath returns the repository-relative path of the proof lock.
 func (config Config) LockPath() string {
 	if config.Lock == "" {
@@ -141,6 +153,9 @@ func (config Config) LockPath() string {
 func (config Config) validateOptions() error {
 	if config.Lock != "" && !validLockPath(config.Lock) {
 		return fmt.Errorf("%s: invalid proof lock path %q", Filename, config.Lock)
+	}
+	if config.Lock != "" && !config.ProofLockOn() {
+		return fmt.Errorf("%s: lock names a proof lock, but proof_lock is false", Filename)
 	}
 	if err := config.validatePlatform(); err != nil {
 		return err

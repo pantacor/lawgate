@@ -212,3 +212,99 @@ func readAnchoredLock(t *testing.T, root string) string {
 	}
 	return string(data)
 }
+
+const lockOffConfig = `{"proof_lock":false,"modules":[{"path":".","language":"go","laws":"LAWS.md","machines":false}]}`
+
+// lockOffFixture is the wallet with the proof lock turned off and no lock
+// file.
+func lockOffFixture(t *testing.T) string {
+	t.Helper()
+	root := anchoredFixture(t)
+	writeFixture(t, root, "lawgate.json", lockOffConfig)
+	if err := os.Remove(root + "/LAWS.lock"); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+func TestProofLockOffChecksWithoutALock(t *testing.T) {
+	root := lockOffFixture(t)
+	var output bytes.Buffer
+	if err := run(anchoredCheckArgs(root), &output); err != nil {
+		t.Fatalf("check without a lock, with the lock off: %v", err)
+	}
+	directory := strings.TrimSpace(output.String())
+	assertReport(t, directory, "laws-summary.md", "The proof lock is off (proof_lock is false")
+}
+
+// TestProofLockOffDoesNotReplayTheBase: the same broken wallet that
+// TestAnchoredReplayUsesBaseProof rejects with the lock on passes when the
+// base already had the lock off.
+func TestProofLockOffDoesNotReplayTheBase(t *testing.T) {
+	root := lockOffFixture(t)
+	base := commitAnchoredFixture(t, root)
+	writeFixture(t, root, "wallet.go", "package wallet\nfunc Pay(balance, price int) error { return nil }\n")
+	rewriteWalletHelper(t, root)
+	if err := run(anchoredCheckArgs(root, base), io.Discard); err != nil {
+		t.Fatalf("the lock is off, yet the base proof was replayed: %v", err)
+	}
+}
+
+func TestProofLockOffRefusesALeftoverLock(t *testing.T) {
+	root := lockOffFixture(t)
+	writeFixture(t, root, "LAWS.lock", "stale\n")
+	directory := expectAnchoredCheckFailure(t, root)
+	assertReport(t, directory, "laws-summary.md", "LAWS.lock", "delete it")
+}
+
+func TestProofLockOffRefusesToWriteALock(t *testing.T) {
+	root := lockOffFixture(t)
+	err := run([]string{"lock", "--root", root}, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "proof lock is off") {
+		t.Fatalf("lock with the lock off = %v", err)
+	}
+	if _, statErr := os.Stat(root + "/LAWS.lock"); statErr == nil {
+		t.Fatal("lock wrote a lock file with the lock off")
+	}
+}
+
+func TestProofLockOffRefusesTurningItOffAgainstALockedBase(t *testing.T) {
+	root := anchoredFixture(t)
+	base := commitAnchoredFixture(t, root)
+	writeFixture(t, root, "lawgate.json", lockOffConfig)
+	if err := os.Remove(root + "/LAWS.lock"); err != nil {
+		t.Fatal(err)
+	}
+	directory := expectAnchoredCheckFailure(t, root, base)
+	assertReport(t, directory, "laws-summary.md", "turns the proof lock off")
+	if err := run(anchoredCheckArgs(root), io.Discard); err != nil {
+		t.Fatalf("the change that turns the lock off, checked without --base: %v", err)
+	}
+}
+
+func TestProofLockTurnedBackOnChecksAgainstAnUnlockedBase(t *testing.T) {
+	root := lockOffFixture(t)
+	base := commitAnchoredFixture(t, root)
+	writeFixture(t, root, "lawgate.json", `{"modules":[{"path":".","language":"go","laws":"LAWS.md","machines":false}]}`)
+	writeAnchoredLock(t, root)
+	if err := run(anchoredCheckArgs(root, base), io.Discard); err != nil {
+		t.Fatalf("turning the lock back on against a base that had it off: %v", err)
+	}
+}
+
+func TestProofLockOffAcceptsABaseWithoutAnInventory(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, "README.md", "before lawgate\n")
+	base := commitAnchoredFixture(t, root)
+	adopted := lockOffFixture(t)
+	for _, name := range []string{"lawgate.json", "go.mod", "LAWS.md", "wallet.go", "wallet_test.go", "helper_test.go"} {
+		data, err := os.ReadFile(adopted + "/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeFixture(t, root, name, string(data))
+	}
+	if err := run(anchoredCheckArgs(root, base), io.Discard); err != nil {
+		t.Fatalf("adopting lawgate with the lock off against a base without lawgate.json: %v", err)
+	}
+}

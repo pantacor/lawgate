@@ -52,9 +52,10 @@ shows the law breaking.
   refuses it; every agreed law enforced by a Go test names its subject, the
   function it protects, and the gate mutates each guard condition of that
   subject (negated, comparison flipped, guarded return disabled) through
-  `go test -overlay`: the law's tests must fail on every mutant; each law's
-  proof and subject are pinned in `LAWS.lock`, and CI replays the base
-  commit's proofs against the change; a Node test or a script is rerun with
+  `go test -overlay`: the law's tests must fail on every mutant; unless the
+  repository turns `proof_lock` off, each law's proof and subject are
+  pinned in `LAWS.lock`, and CI replays the base commit's proofs against
+  the change; a Node test or a script is rerun with
   `LAWGATE_BITE=<law>` and must fail after a control rerun naming an
   unrelated law passes, and a script must print `lawgate: rejects <law>`; a
   `Subject: not yet.` or `Bites: not yet.` gap stays pending with its

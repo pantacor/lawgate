@@ -213,7 +213,8 @@ repository root. Command arguments are arrays of strings run from the module.
 | --- | --- | --- |
 | `modules` | nonempty array of module objects | Required inventory of expected checks. |
 | `product` | string | Optional product name shown in the HTML report. |
-| `lock` | string | Optional path of the proof lock. Defaults to `LAWS.lock`. |
+| `lock` | string | Optional path of the proof lock. Defaults to `LAWS.lock`. Not allowed with `"proof_lock": false`. |
+| `proof_lock` | boolean | Optional, default `true`. `false` turns the proof lock and the base replay off (see [How strict](#how-strict)). |
 | `gate_files` | array of strings | Optional extra paths that require rule-file protection. |
 | `owner` | string | Optional required CODEOWNER such as `@name` or `@org/team`. Enables coverage checking and requires `platform`. |
 | `outside_includes` | array of strings | Optional clean absolute directories outside the repository that the owner approves for cgo include directories and headers. Not `/`, the repository root or a directory holding it. Each is noted once instead of reported. |
@@ -399,6 +400,29 @@ also fails, until the owner updates the lock. The CI templates pass
 Together the three checks close the loop: mutation shows the proof is not
 vacuous, the lock shows who approved the proof, and base replay shows the
 change still satisfies the proof that was approved.
+
+### How strict
+
+Each part of the gate that needs a human or a ceremony is a switch in
+`lawgate.json`, so a team picks how strict it is:
+
+| Setting | Strict | Light |
+| --- | --- | --- |
+| `proof_lock` | `true` (default): `LAWS.lock` pins each proof and subject, and `check --base` replays the base proofs | `false`: no lock file and no replay; a change may alter a law, its test and its code together, and the reviewer reads it in the diff |
+| `owner`, `platform` | set: every rule file needs a CODEOWNERS row | absent: no CODEOWNERS check |
+| `require_approval` | `true`: `rule-changes` checks the owner's approval in CI | `false` (default) |
+| `readability` | a baseline that only goes down | absent: no ratchet |
+
+The laws, their tests, the machine laws and the mutation of each subject
+run in both. With `"proof_lock": false`, `lawgate lock` refuses to write a
+lock, and a lock file left behind fails the check: delete it. A change may
+not turn the lock off for itself: `check --base` fails when the base still
+has the lock on, so the change that turns it off is checked without
+`--base` and reviewed like any other rule change. Once the lock is off at
+the base, `--base` is harmless: there is nothing to replay. To turn the
+lock back on, set `"proof_lock": true` (or remove it) and run `lawgate
+lock`; that change passes `--base`, and later changes are replayed against
+the new lock.
 
 ### Node tests and scripts
 
