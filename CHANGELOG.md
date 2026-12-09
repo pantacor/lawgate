@@ -20,6 +20,13 @@ version may change the API; the entry says how to migrate.
   section lists every switch. To adopt it, set `"proof_lock": false`,
   delete `LAWS.lock` and check that change without `--base`.
 
+### Changed
+
+- Reading a commit (the base of `check --base`, `rule-changes`) reports a
+  file the commit does not hold as `fs.ErrNotExist`. A configured law
+  document missing at the base is therefore skipped, as it already was in
+  the working tree, instead of failing as "not a regular Git blob".
+
 ## [0.1.6] - 2026-12-07
 
 ### Added

@@ -389,6 +389,7 @@
         "rulechanges/node_tests_test.go",
         "rulechanges/package_closure_test.go",
         "rulechanges/pattern_test.go",
+        "rulechanges/read_object_test.go",
         "rulechanges/repository_test.go",
         "rulechanges/vendor_repository_test.go",
         "rulechanges/vendor_symlink_node_test.go"

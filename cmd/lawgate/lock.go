@@ -17,7 +17,7 @@ import (
 	"github.com/pantacor/lawgate/rulechanges"
 )
 
-var errProofLockOff = fmt.Errorf("the proof lock is off (proof_lock is false in %s): there is no lock to write", inventory.Filename)
+var errProofLockOff = errors.New("the proof lock is off (proof_lock is false in " + inventory.Filename + "): there is no lock to write")
 
 func lockCommand(arguments []string, output io.Writer) error {
 	flags := flag.NewFlagSet("lock", flag.ContinueOnError)
