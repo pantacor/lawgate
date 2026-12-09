@@ -76,6 +76,7 @@ Paths use `/` and are relative to the repository root.
 | `owner` | The required code owner, such as `@name` or `@org/team`. It turns on the CODEOWNERS check and needs `platform`. The approval check needs a user (`@name`): only a user can approve. |
 | `platform` | `github` or `gitlab`. |
 | `require_approval` | `true` turns on the approval check of `rule-changes` (see [The owner's approval](#the-owners-approval)). Default `false`. Needs `owner` and `platform`. |
+| `proof_lock` | `false` turns the proof lock and the base replay off (see [Turn the lock off](#turn-the-lock-off)). Default `true`. |
 | `product` | A name shown in the HTML report. |
 | `readability` | The readability check. `baseline` is required inside it. `include` and `exclude` are optional lists of globs. |
 | `gate_files` | Extra paths the owner must review, such as a script that wraps the gate. |
@@ -371,6 +372,22 @@ The replay then skips that law and says `proof re-approved by @owner in
 the owner adds the trailers: the lock is a rule file, so the owner's review
 of the change is the approval, and `rule-changes` checks it when
 `require_approval` is on.
+
+### Turn the lock off
+
+The lock and the replay make a law's test hard to change without the
+owner. A team that would rather review law changes in the pull request,
+like any other diff, turns them off:
+
+```json
+{ "proof_lock": false, "modules": [ ... ] }
+```
+
+Then delete `LAWS.lock` and drop `--base` from CI. `lawgate check` still
+runs every law, its tests and the mutation of each subject; it reports the
+lock as skipped and fails if a lock file is left behind. `lawgate lock`
+refuses to write one. Leave out `owner` as well to drop the CODEOWNERS
+check; the README's *How strict* section lists every switch.
 
 ### Node tests and scripts
 

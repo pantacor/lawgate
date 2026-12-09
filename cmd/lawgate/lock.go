@@ -15,6 +15,8 @@ import (
 	"github.com/pantacor/lawgate/lawslock"
 )
 
+var errProofLockOff = fmt.Errorf("the proof lock is off (proof_lock is false in %s): there is no lock to write", inventory.Filename)
+
 func lockCommand(arguments []string, output io.Writer) error {
 	flags := flag.NewFlagSet("lock", flag.ContinueOnError)
 	rootFlag := flags.String("root", ".", "repository root")
@@ -31,6 +33,9 @@ func lockCommand(arguments []string, output io.Writer) error {
 	config, err := inventory.Load(root)
 	if err != nil {
 		return err
+	}
+	if !config.ProofLockOn() {
+		return errProofLockOff
 	}
 	read := checkedSource(root)
 	laws, err := lawslock.Collect(config, read)
@@ -106,6 +111,10 @@ func lockDestination(root, name string) (lawslock.Lock, error) {
 }
 
 func checkAnchoredProofs(root, base string, config inventory.Config, result *moduleResult) {
+	if !config.ProofLockOn() {
+		checkLockOff(root, config.LockPath(), result)
+		return
+	}
 	read := checkedSource(root)
 	laws, collectErr := lawslock.Collect(config, read)
 	name := config.LockPath()
@@ -120,6 +129,17 @@ func checkAnchoredProofs(root, base string, config inventory.Config, result *mod
 	if base != "" && collectErr == nil {
 		checkBaseProofs(root, base, laws, data, result)
 	}
+}
+
+// checkLockOff records that the proof lock is off, and fails a lock file
+// left behind: nothing checks it any more, so it would only mislead a reader.
+func checkLockOff(root, name string, result *moduleResult) {
+	off := verdict{"proof lock", skipped, fmt.Sprintf("off: proof_lock is false in %s", inventory.Filename)}
+	if _, err := os.Lstat(filepath.Join(root, name)); !errors.Is(err, fs.ErrNotExist) {
+		off.Status = failed
+		off.Detail = fmt.Sprintf("%s: the proof lock is off (proof_lock is false in %s), so this file is not checked; delete it, or turn the lock on", name, inventory.Filename)
+	}
+	result.Verdicts = append(result.Verdicts, off)
 }
 
 func requiresLock(law lawslock.Law) bool {

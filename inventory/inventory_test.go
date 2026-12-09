@@ -31,6 +31,7 @@ func TestDecodeValidation(t *testing.T) {
 		editConfig(`"modules"`, `"require_approval":true,"modules"`):                                                          "require_approval requires an owner",
 		editConfig(`"modules"`, `"readability":{"baseline":"."},"modules"`):                                                   "invalid readability baseline",
 		editConfig(`"modules"`, `"readability":{"baseline":"rules.txt","exclude":["["]},"modules"`):                           "invalid readability glob",
+		editConfig(`"modules"`, `"lock":"proofs.lock","proof_lock":false,"modules"`):                                          "but proof_lock is false",
 	}
 	for input, want := range cases {
 		_, err := Decode(strings.NewReader(input))
@@ -104,5 +105,22 @@ func TestDecodeAllowsConfiguredLawDocumentNames(t *testing.T) {
 	input := editConfig(`"laws":"LAWS.md"`, `"laws":"rules/worker.md","shared_laws":["rules/common.md"]`)
 	if _, err := Decode(strings.NewReader(input)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestProofLockIsOnUnlessTurnedOff(t *testing.T) {
+	cases := map[string]bool{
+		validConfig: true,
+		editConfig(`"modules"`, `"proof_lock":true,"modules"`):  true,
+		editConfig(`"modules"`, `"proof_lock":false,"modules"`): false,
+	}
+	for input, want := range cases {
+		config, err := Decode(strings.NewReader(input))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := config.ProofLockOn(); got != want {
+			t.Errorf("ProofLockOn() of %s = %v, want %v", input, got, want)
+		}
 	}
 }
