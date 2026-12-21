@@ -131,7 +131,7 @@ func (phase bitePhase) checkDocument(doc lawDocument) {
 // checkLaw mutates the subject of a Go-test law and reruns every other test
 // or script enforcer with LAWGATE_BITE.
 func (phase bitePhase) checkLaw(doc string, law lawsdoc.LawPlan) {
-	goModule := phase.module.Language == "go"
+	goModule := phase.module.Language == inventory.GoLanguage
 	for _, enforcer := range law.Enforcers {
 		mutated := goModule && enforcer.Kind == lawsdoc.Test
 		if !enforcer.CanBite() || mutated {
@@ -425,7 +425,7 @@ func (phase bitePhase) failureText(run biteRun, name string) string {
 	if text := strings.TrimSpace(run.stderr); text != "" {
 		return text
 	}
-	if phase.module.Language == "go" {
+	if phase.module.Language == inventory.GoLanguage {
 		return goTestText(run.stdout)
 	}
 	return ""

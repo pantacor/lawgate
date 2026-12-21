@@ -15,7 +15,7 @@ type GoMachineBuild struct {
 
 func (module Module) checkMachineBuild() error {
 	_, directGo := goInvocation(module.MachineCommand)
-	customGoRunner := module.Language == "go" && len(module.MachineCommand) != 0
+	customGoRunner := module.Language == GoLanguage && len(module.MachineCommand) != 0
 	opaque := customGoRunner && directGo == nil
 	switch {
 	case opaque && module.MachineBuild == nil:

@@ -78,6 +78,19 @@ func TestTestFilesAreOnlyForExternalRunners(t *testing.T) {
 	}
 }
 
+func TestExternalReportPlaceholderKeepsItsArgumentSlot(t *testing.T) {
+	input := editConfig(`"language":"go"`, `"language":"external","test_files":["test.go"],"test_command":["go","test","./...","-args","--junit","{report}","--verbose"]`)
+	config, err := Decode(strings.NewReader(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	args := config.Modules[0].Commands()[0]
+	assertArgs(t, args, "go test ./... -args --junit {report} --verbose")
+	assertArgs(t, ReplaceReportArgument(args, "/tmp/report.xml"), "go test ./... -args --junit /tmp/report.xml --verbose")
+	assertArgs(t, ReplaceReportArgument(args), "go test ./... -args --junit --verbose")
+	assertArgs(t, args, "go test ./... -args --junit {report} --verbose")
+}
+
 func TestLoadValidConfigurationAndDefaultCommands(t *testing.T) {
 	dir := t.TempDir()
 	if _, err := Load(dir); err == nil {

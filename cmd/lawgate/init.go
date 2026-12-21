@@ -139,7 +139,7 @@ func discoverModules(root string) ([]inventory.Module, error) {
 func starterModule(directory string) inventory.Module {
 	machines := false
 	return inventory.Module{
-		Path: directory, Language: "go", Laws: path.Join(directory, "LAWS.md"), Machines: &machines,
+		Path: directory, Language: inventory.GoLanguage, Laws: path.Join(directory, "LAWS.md"), Machines: &machines,
 	}
 }
 

@@ -171,6 +171,7 @@
 /report/html.go @highercomve
 /report/html_page.go @highercomve
 /report/junit.go @highercomve
+/report/junit_open_linux_test.go @highercomve
 /report/junit_open_other.go @highercomve
 /report/junit_open_unix.go @highercomve
 /report/junit_structure.go @highercomve

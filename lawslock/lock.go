@@ -92,7 +92,7 @@ func agreedLaws(module inventory.Module, file, document string) []Law {
 		}
 		id := ID{Module: module.Path, Document: file, Law: plan.Name}
 		law := Law{ID: id, ModuleConfig: module}
-		if module.Language == "go" {
+		if module.Language == inventory.GoLanguage {
 			law.Tests = testNames(plan)
 			law.Subjects = plan.Subjects
 			law.SubjectGap = plan.SubjectGap

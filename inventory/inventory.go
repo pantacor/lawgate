@@ -22,7 +22,11 @@ const DefaultBaseline = ".lawgate-readability"
 
 const DefaultLock = "LAWS.lock"
 
-const ExternalLanguage = "external"
+const (
+	GoLanguage       = "go"
+	NodeLanguage     = "node"
+	ExternalLanguage = "external"
+)
 const ReportArgument = "{report}"
 
 type Readability struct {
@@ -317,10 +321,10 @@ func (module Module) validate() error {
 	if err := module.validateSharedLaws(); err != nil {
 		return err
 	}
-	if err := module.validateGoCommands(); err != nil {
+	if err := module.validateExternalTests(); err != nil {
 		return err
 	}
-	if err := module.validateExternalTests(); err != nil {
+	if err := module.validateGoCommands(); err != nil {
 		return err
 	}
 	return module.validateRequiredTests()
@@ -358,7 +362,7 @@ func (module Module) validateIdentity() error {
 		return fmt.Errorf("invalid module path %q", module.Path)
 	case !validPath(module.Laws) || module.Laws == ".":
 		return fmt.Errorf("module %q: invalid laws path %q", module.Path, module.Laws)
-	case !slices.Contains([]string{"go", "node", ExternalLanguage}, module.Language):
+	case !slices.Contains([]string{GoLanguage, NodeLanguage, ExternalLanguage}, module.Language):
 		return fmt.Errorf("module %q: unsupported language %q", module.Path, module.Language)
 	}
 	return nil
@@ -436,7 +440,7 @@ func (module Module) validateSharedLaws() error {
 }
 
 func (module Module) missingMachineCommand() bool {
-	machineModule := module.Language != "go" && *module.Machines
+	machineModule := module.Language != GoLanguage && *module.Machines
 	return machineModule && len(module.MachineCommand) == 0
 }
 
@@ -464,7 +468,7 @@ func (module Module) TestArgs() []string {
 	if len(module.TestCommand) > 0 {
 		return module.TestCommand
 	}
-	if module.Language == "node" {
+	if module.Language == NodeLanguage {
 		return []string{"node", "--test", "--test-reporter=tap"}
 	}
 	return []string{"go", "test", "-json", "-count=1", "./..."}
@@ -475,11 +479,7 @@ func (module Module) TestArgs() []string {
 func (module Module) Commands() [][]string {
 	var commands [][]string
 	if len(module.TestCommand) != 0 {
-		command := module.TestCommand
-		if module.Language == ExternalLanguage {
-			command = slices.DeleteFunc(slices.Clone(command), func(arg string) bool { return arg == ReportArgument })
-		}
-		commands = append(commands, command)
+		commands = append(commands, module.TestCommand)
 	}
 	if *module.Machines {
 		commands = append(commands, module.MachineArgs(""))
@@ -488,4 +488,14 @@ func (module Module) Commands() [][]string {
 		commands = append(commands, module.GenerateCheck)
 	}
 	return commands
+}
+
+// ReplaceReportArgument substitutes an external test command's report slot.
+// Omitting the replacement returns the arguments that may refer to inputs.
+func ReplaceReportArgument(args []string, replacement ...string) []string {
+	index := slices.Index(args, ReportArgument)
+	if index < 0 {
+		return args
+	}
+	return slices.Concat(args[:index], replacement, args[index+1:])
 }

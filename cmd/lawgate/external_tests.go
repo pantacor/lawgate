@@ -40,13 +40,13 @@ func checkExternalTests(root string, module inventory.Module, result *moduleResu
 		result.recordError("test evidence", err)
 		return
 	}
-	args := slices.Clone(module.TestArgs())
-	slot := slices.Index(args, inventory.ReportArgument)
-	if err := refuseLinkedArguments(root, module.Path, slices.Concat(args[:slot], args[slot+1:])); err != nil {
+	args := module.TestArgs()
+	inputs := inventory.ReplaceReportArgument(args)
+	if err := refuseLinkedArguments(root, module.Path, inputs); err != nil {
 		result.recordError("test command", err)
 		return
 	}
-	args[slot] = path
+	args = inventory.ReplaceReportArgument(args, path)
 	stdout, stderr, runErr := inventory.RunGateCommand(filepath.Join(root, module.Path), args, module.Timeout())
 	cases, err := report.ReadTestJUnit(path)
 	if err != nil {

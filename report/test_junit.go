@@ -112,6 +112,7 @@ func mergeSuiteCases(cases []JUnitCase) ([]JUnitCase, error) {
 }
 
 // Pytest reports a failed assertion and its teardown error as two cases.
+// Their order in the report does not affect the combined error verdict.
 func mergeTeardownError(prior *JUnitCase, next JUnitCase) bool {
 	if prior.Skipped != nil || next.Skipped != nil {
 		return false
