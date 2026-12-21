@@ -152,6 +152,7 @@ Lawgate runs the argument array from the module directory and replaces
 `{report}` with a fresh absolute file path. Write a `testsuite` containing
 direct `testcase` elements, or a `testsuites` collection of those suites.
 Case IDs are `classname::name`, or just `name` when `classname` is empty.
+Use unqualified attributes for case IDs and report totals.
 The class cannot contain `::` or end in `:`. A name without a class cannot
 contain `::`. IDs must be unique across the report. Lawgate combines pytest's
 separate assertion failure and teardown error for the same case in one suite

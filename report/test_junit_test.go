@@ -51,8 +51,24 @@ func TestReadTestJUnitAcceptsSingleSuiteAndUnambiguousIDs(t *testing.T) {
 	}
 }
 
+func TestReadTestJUnitIgnoresQualifiedIdentityAndTotals(t *testing.T) {
+	content := `<testsuite xmlns:meta="urn:metadata" tests="1" meta:tests="0">
+		<testcase name="payment" classname="wallet" meta:name="other" meta:classname="other"/>
+	</testsuite>`
+	cases, err := ReadTestJUnit(writeJUnitInput(t, content))
+	if err != nil || len(cases) != 1 {
+		t.Fatalf("ReadTestJUnit = %v, %v, want one case", cases, err)
+	}
+	if cases[0].Name != "wallet::payment" {
+		t.Fatalf("qualified metadata changed case ID to %q", cases[0].Name)
+	}
+}
+
 func TestReadTestJUnitRejectsInvalidEvidence(t *testing.T) {
 	cases := map[string]string{
+		`<testsuite><testcase name="one" name="two"/></testsuite>`:                                              "duplicate JUnit attribute",
+		`<testsuite xmlns:m="urn:meta"><testcase m:name="one"/></testsuite>`:                                    "invalid JUnit testcase name",
+		`<testsuite xmlns:a="urn:meta" xmlns:b="urn:meta"><testcase name="one" a:id="1" b:id="2"/></testsuite>`: "duplicate JUnit attribute",
 		`<testsuites/>`: "zero verdicts",
 		`<testsuite tests="2"><testcase name="one"/></testsuite>`:                                                                                                   "totals",
 		`<testsuites failures="1"><testsuite><testcase name="one"/></testsuite></testsuites>`:                                                                       "totals",
