@@ -28,7 +28,7 @@ permissions:
   pull-requests: read
 
 env:
-  LAW_GATE_VERSION: v0.1.1
+  LAW_GATE_VERSION: v0.2.0
 
 jobs:
   review-rules:

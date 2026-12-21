@@ -7,6 +7,23 @@ version may change the API; the entry says how to migrate.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-21
+
+### Added
+
+- External test modules run native tests through `lawgate check` and read
+  named results from JUnit XML. Use `language: "external"`, a `test_command`
+  with a `{report}` argument, and `test_files` to protect the runner inputs.
+  The user guide and landing page show pytest and Zig examples alongside
+  Go and Node support.
+
+### Changed
+
+- Retiring an agreed law's pinned Go tests requires `allow_removal` on its
+  entry in the base proof lock. A reapproval trailer still works when a
+  change supplies a replacement pinned proof.
+- The install instructions and generated CI templates pin v0.2.0.
+
 ## [0.1.7] - 2026-12-09
 
 ### Added

@@ -578,8 +578,8 @@ func TestRefundsNeverTakeMoney(t *testing.T) {
 
 <section class="section" id="external-runner">
   <div class="wrap">
-    <h2 class="section-title">One gate for Python and Zig</h2>
-    <p class="section-lede">With an external runner, a project keeps its tests in its own language. <code>LAWS.md</code> names the test for each law, and <code>lawgate check</code> calls the configured runner and reads its JUnit report.</p>
+    <h2 class="section-title">One gate for multiple languages</h2>
+    <p class="section-lede">Mix Go, Node and external test runners in one repository. <code>LAWS.md</code> names the tests for each law, and <code>lawgate check</code> runs them together. An external runner can use any language whose tests can report named results in JUnit XML.</p>
     <div class="install">
       <article class="install-item">
         <h3>Python with pytest</h3>
