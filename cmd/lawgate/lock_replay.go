@@ -66,6 +66,9 @@ func (replay baseReplay) check(law lawslock.ApprovedLaw) {
 		replay.checkRemoval(law.Entry)
 		return
 	}
+	if replay.retiresProof(law.Entry) {
+		return
+	}
 	if replay.reapproved(law.Entry) {
 		return
 	}
@@ -79,6 +82,19 @@ func (replay baseReplay) check(law lawslock.ApprovedLaw) {
 	}
 	detail := fmt.Sprintf("%s (%s, %s)", law.Entry.Law, law.Entry.Module, law.Entry.Document)
 	replay.result.Verdicts = append(replay.result.Verdicts, verdict{replayPhase, passed, detail})
+}
+
+func (replay baseReplay) retiresProof(entry lawslock.Entry) bool {
+	current, found := replay.lock[entry.ID]
+	droppedTests := len(entry.Tests) != 0 && len(current.Tests) == 0
+	if !found || !droppedTests {
+		return false
+	}
+	if !entry.AllowRemoval {
+		detail := fmt.Sprintf("agreed law %s (%s, %s) lost its pinned tests; the owner must first allow removal in the base proof lock", entry.Law, entry.Module, entry.Document)
+		replay.result.Verdicts = append(replay.result.Verdicts, verdict{replayPhase, failed, detail})
+	}
+	return true
 }
 
 // reapproved passes a law without replaying its base proof when a commit of

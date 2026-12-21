@@ -15,7 +15,7 @@
         </a>
         <a class="btn btn-ghost" href="{{ site.Params.repo }}">Source on GitHub</a>
       </div>
-      <p class="fineprint">Go 1.25, standard library only · Go and Node modules · GitHub and GitLab</p>
+      <p class="fineprint">Go 1.25, standard library only · Go, Node and external runners · GitHub and GitLab</p>
     </div>
 
     {{- /* The three laws of the wallet used across this page, and what enforces each. */ -}}
@@ -573,6 +573,27 @@ func TestRefundsNeverTakeMoney(t *testing.T) {
       </div>
     </div>
     <p class="foot-note">The wallet module is an illustration and is not in the repository; every output here comes from running lawgate on it. The repository has its own <a href="{{ site.Params.repo }}/tree/main/example">example module</a>. The <a href="{{ "docs/concepts/" | relURL }}">concepts guide</a> explains witnesses, mutation, the lock and kernels.</p>
+  </div>
+</section>
+
+<section class="section" id="external-runner">
+  <div class="wrap">
+    <h2 class="section-title">One gate for Python and Zig</h2>
+    <p class="section-lede">With an external runner, a project keeps its tests in its own language. <code>LAWS.md</code> names the test for each law, and <code>lawgate check</code> calls the configured runner and reads its JUnit report.</p>
+    <div class="install">
+      <article class="install-item">
+        <h3>Python with pytest</h3>
+        <div class="copy-block"><pre><code>["python", "-m", "pytest", "test_wallet.py", "--junitxml", "{report}"]</code></pre></div>
+        <p>Use this as the module's <code>test_command</code>. The law references the JUnit class and test name, such as <code>test_wallet::test_rejects_overdraft</code>.</p>
+      </article>
+      <article class="install-item">
+        <h3>Zig with a test runner</h3>
+        <div class="copy-block"><pre><code>["./ci/zig-law-tests", "{report}"]</code></pre></div>
+        <p>Supply an adapter that runs your Zig tests and writes JUnit. A <code>zig build test</code> step can use a custom test runner to report a named case such as <code>wallet::rejects_overdraft</code>.</p>
+      </article>
+    </div>
+    <p class="foot-note">Lawgate fails the same CI check if a named test fails, is skipped or is missing, or if the runner crashes or produces an invalid report. External laws use a script witness or a documented bite gap. Go test laws also support automatic subject mutation and replay of pinned proofs.</p>
+    <p class="foot-note">See the <a href="{{ "docs/user_guide/#run-python-zig-or-another-test-suite" | relURL }}">external runner setup</a> for the full configuration and test report contract.</p>
   </div>
 </section>
 

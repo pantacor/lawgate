@@ -88,12 +88,13 @@ Paths use `/` and are relative to the repository root.
 | Field | Meaning |
 | --- | --- |
 | `path` | Required. The module directory. Use `"."` for the root. |
-| `language` | Required. `go` or `node`. |
+| `language` | Required. `go`, `node` or `external`. |
 | `laws` | Required. The path to the module's law document. |
 | `machines` | Required. `true` when the module declares machines. |
-| `machine_command` | The command that checks the machines. The Go default is `["go","run","./cmd/machine"]`. A Node module with machines must set it. |
+| `machine_command` | The command that checks the machines. The Go default is `["go","run","./cmd/machine"]`. Other modules with machines must set it. |
 | `machine_build` | Needed only when a Go machine command is a script or a Makefile target. It tells lawgate which build the runner uses. |
-| `test_command` | Replaces the test command. The Go default is `["go","test","-json","-count=1","./..."]`. The Node default is `["node","--test","--test-reporter=tap"]`. |
+| `test_command` | Replaces the test command. The Go default is `["go","test","-json","-count=1","./..."]`. The Node default is `["node","--test","--test-reporter=tap"]`. Required for external modules, with one standalone `{report}` argument. |
+| `test_files` | Required for external modules. List the repository-relative test, adapter, fixture and configuration files the runner uses. |
 | `required_tests` | Extra tests that must run to completion. |
 | `shared_laws` | Law documents shared by several modules. |
 | `generate_check` | The command that checks generated Go files. Required when the module has a file with a `// Code generated ... DO NOT EDIT.` header. |
@@ -101,6 +102,66 @@ Paths use `/` and are relative to the repository root.
 
 The [README](../README.md) has the full rules for Go command flags, readability
 globs and cgo headers.
+
+## Run Python, Zig or another test suite
+
+Add an external module to `lawgate.json`. Install the project's test runtime
+and dependencies in CI before running `lawgate check`. For a repository with
+only external modules, write the configuration directly because `lawgate init`
+discovers Go modules.
+
+```json
+{
+  "modules": [
+    {
+      "path": ".",
+      "language": "external",
+      "laws": "LAWS.md",
+      "machines": false,
+      "test_command": ["python", "-m", "pytest", "test_wallet.py", "--junitxml", "{report}"],
+      "test_files": ["test_wallet.py"]
+    }
+  ]
+}
+```
+
+When pytest reports `classname="test_wallet"` and
+`name="test_rejects_overdraft"`, name that case in the law.
+
+```markdown
+## rejects-overdraft
+
+A payment above the balance is declined.
+
+- Source: owner decision 2026-11-23
+- Enforced by: test `test_wallet::test_rejects_overdraft`
+- Bites: not yet. The suite has no breaking witness for this law.
+- Status: agreed 2026-11-23
+```
+
+For Zig, use a command such as `["./ci/zig-law-tests", "{report}"]`.
+Supply the adapter in your project. It can invoke your `zig build test` step
+with a test runner that emits JUnit. If the case has `classname="wallet"`
+and `name="rejects_overdraft"`, reference `wallet::rejects_overdraft`.
+Include the adapter, build configuration, law test files and fixtures in
+`test_files` so the owner reviews changes to them. List concrete paths for
+inputs that the runner discovers through imports, configuration or directories.
+
+Lawgate runs the argument array from the module directory and replaces
+`{report}` with a fresh absolute file path. Write a `testsuite` containing
+direct `testcase` elements, or a `testsuites` collection of those suites.
+Case IDs are `classname::name`, or just `name` when `classname` is empty,
+and must be unique across the report. Use exit 0 for success and exit 1 for
+failures recorded in the report. A JUnit `error` is an infrastructure failure.
+Missing, skipped or failed named cases fail the gate. A crashed runner or
+missing, malformed or inconsistent report also fails the gate.
+
+Agreed external test laws need a script enforcer that demonstrates the
+breaking case or an explicit `Bites: not yet. <why>` gap. External test
+results do not get Go subject mutation or pinned proof replay. If the
+repository keeps proof locking enabled, run `lawgate lock` to record its law
+inventory. To retire a previously pinned Go proof when converting a module,
+the owner must first set `allow_removal` on its entry in the base lock.
 
 ## Write `LAWS.md`
 

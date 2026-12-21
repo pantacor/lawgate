@@ -292,6 +292,10 @@ func (inputs *ruleInputs) approveOutsideIncludes(tree sourceTree, config invento
 // recordModule protects a module's gate files and loads every law document
 // it names, whatever the document's name or directory, scoped to the module.
 func (inputs *ruleInputs) recordModule(tree sourceTree, rules map[string]bool, module inventory.Module) error {
+	for _, name := range module.TestFiles {
+		rules[name] = true
+	}
+	inputs.configured = append(inputs.configured, module.TestFiles...)
 	documents := append([]string{module.Laws}, module.SharedLaws...)
 	var problems []error
 	for _, document := range documents {

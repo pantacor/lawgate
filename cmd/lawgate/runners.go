@@ -52,6 +52,10 @@ func checkTests(root string, module inventory.Module, result *moduleResult) {
 	if !result.Ready {
 		return
 	}
+	if module.Language == inventory.ExternalLanguage {
+		checkExternalTests(root, module, result)
+		return
+	}
 	stdout, stderr, runErr := execute(root, module.Path, module.TestArgs(), module.Timeout())
 	evidence, parseErr := readTestEvidence(module.Language, stdout)
 	result.Verdicts = append(result.Verdicts, evidence.Verdicts...)

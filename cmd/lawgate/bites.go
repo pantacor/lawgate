@@ -166,9 +166,23 @@ func (phase bitePhase) checkEnforcer(doc string, law lawsdoc.LawPlan, enforcer l
 	}
 	switch enforcer.Kind {
 	case lawsdoc.Test:
+		if phase.module.Language == inventory.ExternalLanguage {
+			phase.checkExternalBite(law, item)
+			return
+		}
 		phase.checkTest(item)
 	case lawsdoc.Script:
 		phase.checkScript(item)
+	}
+}
+
+func (phase bitePhase) checkExternalBite(law lawsdoc.LawPlan, item biteCase) {
+	hasScript := slices.ContainsFunc(law.Enforcers, func(enforcer lawsdoc.Enforcer) bool {
+		return enforcer.Kind == lawsdoc.Script
+	})
+	if !hasScript {
+		detail := "external test requires a script witness or a documented Bites: not yet. gap"
+		phase.add(verdict{Name: item.name(), Status: failed, Detail: detail})
 	}
 }
 

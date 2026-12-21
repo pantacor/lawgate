@@ -45,6 +45,30 @@ func editConfig(old, replacement string) string {
 	return strings.Replace(validConfig, old, replacement, 1)
 }
 
+func TestExternalCommandRequiresReportArgumentAndTestFiles(t *testing.T) {
+	input := editConfig(`"language":"go"`, `"language":"external","test_files":["test.py"],"test_command":["runner","{report}"]`)
+	cases := map[string]string{
+		input: "",
+		strings.Replace(input, `"test_files":["test.py"],`, "", 1):                                       "requires test_files",
+		strings.Replace(input, `["test.py"]`, `["../test.py"]`, 1):                                       "invalid test file",
+		strings.Replace(input, `["runner","{report}"]`, `["runner"]`, 1):                                 "requires one",
+		strings.Replace(input, `["runner","{report}"]`, `["{report}","runner"]`, 1):                      "requires one",
+		strings.Replace(input, `"{report}"`, `"{report}","{report}"`, 1):                                 "requires one",
+		strings.Replace(input, `"machines":false`, `"machines":true`, 1):                                 "missing machine command",
+		strings.Replace(input, `"machines":false`, `"machines":true,"machine_command":["./machine"]`, 1): "",
+	}
+	for config, problem := range cases {
+		_, err := Decode(strings.NewReader(config))
+		if (err == nil) != (problem == "") {
+			t.Errorf("Decode(%s) = %v, want error containing %q", config, err, problem)
+			continue
+		}
+		if err != nil && !strings.Contains(err.Error(), problem) {
+			t.Errorf("Decode(%s) = %v, want error containing %q", config, err, problem)
+		}
+	}
+}
+
 func TestLoadValidConfigurationAndDefaultCommands(t *testing.T) {
 	dir := t.TempDir()
 	if _, err := Load(dir); err == nil {

@@ -50,10 +50,14 @@ type goTestLog struct {
 }
 
 func readTestEvidence(language string, data []byte) (testEvidenceLog, error) {
-	if language == "go" {
+	switch language {
+	case "go":
 		return goEvidence(data)
+	case "node":
+		return nodeEvidence(data)
+	default:
+		return testEvidenceLog{}, fmt.Errorf("unsupported stdout test evidence for %q", language)
 	}
-	return nodeEvidence(data)
 }
 
 func goEvidence(data []byte) (testEvidenceLog, error) {
