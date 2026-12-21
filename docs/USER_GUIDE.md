@@ -9,7 +9,7 @@ term, see [Concepts](CONCEPTS.md). For a failing gate, see
 lawgate needs Go 1.25 or later. It uses only the standard library.
 
 ```bash
-go install github.com/pantacor/lawgate/cmd/lawgate@v0.1.1
+go install github.com/pantacor/lawgate/cmd/lawgate@v0.2.0
 ```
 
 Pin a release, and use the same release in CI. From a checkout of lawgate, run

@@ -39,7 +39,7 @@
     - if [ -z "$LAW_BASE" ] || [ "$LAW_BASE" = "0000000000000000000000000000000000000000" ]; then LAW_BASE="$CI_COMMIT_SHA"; fi
     - export LAW_BASE
     - export LAW_GATE_BIN="$(mktemp -d)"
-    - (cd "$LAW_GATE_BIN" && GOBIN="$LAW_GATE_BIN" GOWORK=off go install github.com/pantacor/lawgate/cmd/lawgate@v0.1.1)
+    - (cd "$LAW_GATE_BIN" && GOBIN="$LAW_GATE_BIN" GOWORK=off go install github.com/pantacor/lawgate/cmd/lawgate@v0.2.0)
 
 review-rules:
   extends: .lawgate

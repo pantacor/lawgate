@@ -15,7 +15,7 @@ reference.
 ## Adopt lawgate in a repo in 5 steps
 
 1. Install a pinned release with
-   `go install github.com/pantacor/lawgate/cmd/lawgate@v0.1.1`. Use the same
+   `go install github.com/pantacor/lawgate/cmd/lawgate@v0.2.0`. Use the same
    pinned release in CI. From a local checkout, run `go run ./cmd/lawgate`.
 2. Run `lawgate init --platform github --owner @name` (or use `gitlab`).
    Review the discovered Go modules, correct their law document paths, and
