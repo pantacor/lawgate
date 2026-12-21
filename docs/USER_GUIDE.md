@@ -144,15 +144,19 @@ Supply the adapter in your project. It can invoke your `zig build test` step
 with a test runner that emits JUnit. If the case has `classname="wallet"`
 and `name="rejects_overdraft"`, reference `wallet::rejects_overdraft`.
 Include the adapter, build configuration, law test files and fixtures in
-`test_files` so the owner reviews changes to them. List concrete paths for
-inputs that the runner discovers through imports, configuration or directories.
+`test_files` so the owner reviews changes to them. List the file defining
+each named law test and the concrete inputs that the runner discovers through
+imports, configuration or directories.
 
 Lawgate runs the argument array from the module directory and replaces
 `{report}` with a fresh absolute file path. Write a `testsuite` containing
 direct `testcase` elements, or a `testsuites` collection of those suites.
-Case IDs are `classname::name`, or just `name` when `classname` is empty,
-and must be unique across the report. Use exit 0 for success and exit 1 for
-failures recorded in the report. A JUnit `error` is an infrastructure failure.
+Case IDs are `classname::name`, or just `name` when `classname` is empty.
+The class cannot contain `::` or end in `:`. A name without a class cannot
+contain `::`. IDs must be unique across the report. Lawgate combines pytest's
+separate assertion failure and teardown error for the same case in one suite
+and retains both diagnostics. Use exit 0 for success and exit 1 for failures
+recorded in the report. A JUnit `error` is an infrastructure failure.
 Missing, skipped or failed named cases fail the gate. A crashed runner or
 missing, malformed or inconsistent report also fails the gate.
 
@@ -160,8 +164,8 @@ Agreed external test laws need a script enforcer that demonstrates the
 breaking case or an explicit `Bites: not yet. <why>` gap. External test
 results do not get Go subject mutation or pinned proof replay. If the
 repository keeps proof locking enabled, run `lawgate lock` to record its law
-inventory. To retire a previously pinned Go proof when converting a module,
-the owner must first set `allow_removal` on its entry in the base lock.
+inventory. Whenever an agreed law loses its pinned Go tests, the owner must
+first set `allow_removal` on its entry in the base lock.
 
 ## Write `LAWS.md`
 

@@ -62,7 +62,7 @@ func recordExternalEvidence(result *moduleResult, cases []report.JUnitCase) []ve
 	for _, test := range cases {
 		item := externalTestVerdict(test)
 		result.Verdicts = append(result.Verdicts, item)
-		if item.Status == passed {
+		if item.Status == passed || test.Failure != nil {
 			result.TestRuns.ran[item.Name] = true
 		}
 	}
@@ -94,15 +94,33 @@ func externalTestVerdict(test report.JUnitCase) verdict {
 	item := verdict{Name: test.Name, Status: passed}
 	switch {
 	case test.Error != nil:
-		item.Status, item.Detail = infrastructure, externalTestDetail(test.Error)
+		item.Status, item.Detail = infrastructure, externalErrorDetail(test)
 	case test.Failure != nil:
-		item.Status, item.Detail = failed, externalTestDetail(test.Failure)
+		detail := externalTestDetail(test.Failure, "runner reported a JUnit failure without details")
+		item.Status, item.Detail = failed, testDetail(detail)
 	case test.Skipped != nil:
-		item.Status, item.Detail = skipped, externalTestDetail(test.Skipped)
+		detail := externalTestDetail(test.Skipped, "")
+		item.Status, item.Detail = skipped, testDetail(detail)
 	}
 	return item
 }
 
-func externalTestDetail(message *report.JUnitMsg) string {
-	return strings.TrimSpace(message.Message + "\n" + message.Body)
+func externalErrorDetail(test report.JUnitCase) string {
+	detail := externalTestDetail(test.Error, "runner reported a JUnit error without details")
+	if test.Failure != nil {
+		assertion := externalTestDetail(test.Failure, "runner reported a JUnit failure without details")
+		const half = 2047
+		assertion = assertion[max(0, len(assertion)-half):]
+		detail = detail[max(0, len(detail)-half):]
+		return assertion + "\n" + detail
+	}
+	return testDetail(detail)
+}
+
+func externalTestDetail(message *report.JUnitMsg, fallback string) string {
+	detail := strings.TrimSpace(message.Message + "\n" + message.Body)
+	if detail == "" {
+		return fallback
+	}
+	return detail
 }

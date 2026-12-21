@@ -69,6 +69,15 @@ func TestExternalCommandRequiresReportArgumentAndTestFiles(t *testing.T) {
 	}
 }
 
+func TestTestFilesAreOnlyForExternalRunners(t *testing.T) {
+	for _, language := range []string{"go", "node"} {
+		config := editConfig(`"language":"go"`, `"language":"`+language+`","test_files":["test.py"]`)
+		if _, err := Decode(strings.NewReader(config)); err == nil || !strings.Contains(err.Error(), "requires external language") {
+			t.Errorf("Decode(%s) = %v, want test_files rejection", config, err)
+		}
+	}
+}
+
 func TestLoadValidConfigurationAndDefaultCommands(t *testing.T) {
 	dir := t.TempDir()
 	if _, err := Load(dir); err == nil {

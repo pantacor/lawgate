@@ -41,11 +41,14 @@ func readJUnitFile[T any](path string, decode func(*xml.Decoder) (T, error)) (T,
 	if !info.Mode().IsRegular() {
 		return zero, fmt.Errorf("%s: JUnit report is not a regular file", path)
 	}
-	file, err := os.Open(path)
+	file, err := openJUnitFile(path)
 	if err != nil {
 		return zero, err
 	}
 	defer file.Close()
+	if err := checkOpenedJUnit(file, info); err != nil {
+		return zero, err
+	}
 	const limit = 16 << 20
 	reader := &io.LimitedReader{R: file, N: limit + 1}
 	value, err := decode(xml.NewDecoder(reader))
@@ -56,6 +59,17 @@ func readJUnitFile[T any](path string, decode func(*xml.Decoder) (T, error)) (T,
 		return zero, fmt.Errorf("%s: %w", path, err)
 	}
 	return value, nil
+}
+
+func checkOpenedJUnit(file *os.File, expected os.FileInfo) error {
+	actual, err := file.Stat()
+	if err != nil {
+		return err
+	}
+	if !actual.Mode().IsRegular() || !os.SameFile(expected, actual) {
+		return fmt.Errorf("%s: JUnit report changed while opening", file.Name())
+	}
+	return nil
 }
 
 func decodeJUnit(decoder *xml.Decoder) ([]LawRun, error) {

@@ -9,15 +9,11 @@ import (
 type testSuites struct {
 	junitCounts
 	Suites []testSuite `xml:"testsuite"`
-	Cases  []struct{}  `xml:"testcase"`
-	Groups []struct{}  `xml:"testsuites"`
 }
 
 type testSuite struct {
 	junitCounts
-	Cases  []testCase `xml:"testcase"`
-	Nested []struct{} `xml:"testsuite"`
-	Groups []struct{} `xml:"testsuites"`
+	Cases []testCase `xml:"testcase"`
 }
 
 type testCase struct {
@@ -26,7 +22,6 @@ type testCase struct {
 	Failure   []JUnitMsg `xml:"failure"`
 	Error     []JUnitMsg `xml:"error"`
 	Skipped   []JUnitMsg `xml:"skipped"`
-	Nested    []struct{} `xml:"testcase"`
 }
 
 // ReadTestJUnit returns distinct named test results. Each returned Name is
@@ -36,7 +31,8 @@ func ReadTestJUnit(path string) ([]JUnitCase, error) {
 }
 
 func decodeTestJUnit(decoder *xml.Decoder) ([]JUnitCase, error) {
-	input, err := decodeJUnitDocument(decoder, decodeTestSuites)
+	validated := xml.NewTokenDecoder(&junitStructure{source: decoder})
+	input, err := decodeJUnitDocument(validated, decodeTestSuites)
 	if err != nil {
 		return nil, err
 	}
@@ -60,34 +56,36 @@ func decodeTestSuites(decoder *xml.Decoder, root xml.StartElement) (testSuites, 
 }
 
 func (input testSuites) results() ([]JUnitCase, error) {
-	if len(input.Groups) != 0 {
-		return nil, fmt.Errorf("nested JUnit suite collections are unsupported")
-	}
-	if len(input.Cases) != 0 {
-		return nil, fmt.Errorf("JUnit testcases must be inside a testsuite")
-	}
-	var all []JUnitCase
+	var all, raw []JUnitCase
 	seen := make(map[string]bool)
 	for _, suite := range input.Suites {
-		cases, err := suite.results(seen)
+		cases, err := suite.results()
 		if err != nil {
 			return nil, err
 		}
-		all = append(all, cases...)
+		raw = append(raw, cases...)
+		merged, err := mergeSuiteCases(cases)
+		if err != nil {
+			return nil, err
+		}
+		for _, result := range merged {
+			if seen[result.Name] {
+				return nil, fmt.Errorf("duplicate JUnit test %q across suites", result.Name)
+			}
+			seen[result.Name] = true
+		}
+		all = append(all, merged...)
 	}
 	if len(all) == 0 {
 		return nil, fmt.Errorf("JUnit test report has zero verdicts")
 	}
-	return all, input.junitCounts.match(all)
+	return all, input.junitCounts.match(raw)
 }
 
-func (suite testSuite) results(seen map[string]bool) ([]JUnitCase, error) {
-	if len(suite.Nested) != 0 || len(suite.Groups) != 0 {
-		return nil, fmt.Errorf("nested JUnit suites are unsupported")
-	}
+func (suite testSuite) results() ([]JUnitCase, error) {
 	var cases []JUnitCase
 	for _, raw := range suite.Cases {
-		result, err := raw.result(seen)
+		result, err := raw.result()
 		if err != nil {
 			return nil, err
 		}
@@ -96,25 +94,47 @@ func (suite testSuite) results(seen map[string]bool) ([]JUnitCase, error) {
 	return cases, suite.junitCounts.match(cases)
 }
 
-func (raw testCase) result(seen map[string]bool) (JUnitCase, error) {
-	if len(raw.Nested) != 0 {
-		return JUnitCase{}, fmt.Errorf("nested JUnit testcases are unsupported")
+func mergeSuiteCases(cases []JUnitCase) ([]JUnitCase, error) {
+	merged := make([]JUnitCase, 0, len(cases))
+	index := make(map[string]int, len(cases))
+	for _, result := range cases {
+		i, found := index[result.Name]
+		if !found {
+			index[result.Name] = len(merged)
+			merged = append(merged, result)
+			continue
+		}
+		if !mergeTeardownError(&merged[i], result) {
+			return nil, fmt.Errorf("duplicate JUnit test %q", result.Name)
+		}
 	}
-	badClass := raw.Classname != "" && invalidTestName(raw.Classname)
-	if invalidTestName(raw.Name) || badClass {
-		return JUnitCase{}, fmt.Errorf("invalid JUnit testcase name or classname")
+	return merged, nil
+}
+
+// Pytest reports a failed assertion and its teardown error as two cases.
+func mergeTeardownError(prior *JUnitCase, next JUnitCase) bool {
+	assertionOnly := prior.Failure != nil && prior.Error == nil
+	if assertionOnly && next.Error != nil {
+		prior.Error = next.Error
+		return true
 	}
-	name := raw.Name
-	if raw.Classname != "" {
-		name = raw.Classname + "::" + name
+	errorOnly := prior.Error != nil && prior.Failure == nil
+	if errorOnly && next.Failure != nil {
+		prior.Failure = next.Failure
+		return true
 	}
-	if seen[name] {
-		return JUnitCase{}, fmt.Errorf("duplicate JUnit test %q", name)
+	return false
+}
+
+func (raw testCase) result() (JUnitCase, error) {
+	name, err := raw.identifier()
+	if err != nil {
+		return JUnitCase{}, err
 	}
-	if len(raw.Failure)+len(raw.Error)+len(raw.Skipped) > 1 {
+	outcomes := len(raw.Failure) + len(raw.Error) + len(raw.Skipped)
+	if outcomes > 1 {
 		return JUnitCase{}, fmt.Errorf("multiple JUnit outcomes for test %q", name)
 	}
-	seen[name] = true
 	result := JUnitCase{Name: name, Classname: raw.Classname}
 	switch {
 	case len(raw.Failure) != 0:
@@ -125,6 +145,24 @@ func (raw testCase) result(seen map[string]bool) (JUnitCase, error) {
 		result.Skipped = &raw.Skipped[0]
 	}
 	return result, nil
+}
+
+func (raw testCase) identifier() (string, error) {
+	const separator = "::"
+	if invalidTestName(raw.Name) {
+		return "", fmt.Errorf("invalid JUnit testcase name %q", raw.Name)
+	}
+	if raw.Classname == "" {
+		if strings.Contains(raw.Name, separator) {
+			return "", fmt.Errorf("unqualified JUnit testcase name %q contains %q", raw.Name, separator)
+		}
+		return raw.Name, nil
+	}
+	ambiguousClass := strings.Contains(raw.Classname, separator) || strings.HasSuffix(raw.Classname, ":")
+	if invalidTestName(raw.Classname) || ambiguousClass {
+		return "", fmt.Errorf("invalid JUnit testcase classname %q", raw.Classname)
+	}
+	return raw.Classname + separator + raw.Name, nil
 }
 
 func invalidTestName(name string) bool {
