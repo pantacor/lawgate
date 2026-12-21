@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/pantacor/lawgate/inventory"
 )
 
 type goTestEvent struct {
@@ -50,10 +52,14 @@ type goTestLog struct {
 }
 
 func readTestEvidence(language string, data []byte) (testEvidenceLog, error) {
-	if language == "go" {
+	switch language {
+	case inventory.GoLanguage:
 		return goEvidence(data)
+	case inventory.NodeLanguage:
+		return nodeEvidence(data)
+	default:
+		return testEvidenceLog{}, fmt.Errorf("unsupported stdout test evidence for %q", language)
 	}
-	return nodeEvidence(data)
 }
 
 func goEvidence(data []byte) (testEvidenceLog, error) {

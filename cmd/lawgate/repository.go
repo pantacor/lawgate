@@ -68,7 +68,7 @@ func checkReadability(root string, config inventory.Config, result *moduleResult
 func readabilityFindings(root string, config inventory.Config) ([]readability.Finding, error) {
 	var findings []readability.Finding
 	for _, module := range config.Modules {
-		if module.Language != "go" {
+		if module.Language != inventory.GoLanguage {
 			continue
 		}
 		items, err := moduleFindings(root, module.Path, *config.Readability)
@@ -177,7 +177,7 @@ func checkMachineInventory(root string, config inventory.Config, results []modul
 	}
 	listed := make(map[string]bool)
 	for index, module := range config.Modules {
-		if module.Language != "go" {
+		if module.Language != inventory.GoLanguage {
 			continue
 		}
 		listed[module.Path] = true

@@ -29,47 +29,75 @@ type inputSuites struct {
 
 // ReadJUnit reads machine verdicts from a single JUnit suite or a suite collection.
 func ReadJUnit(path string) ([]LawRun, error) {
+	return readJUnitFile(path, decodeJUnit)
+}
+
+func readJUnitFile[T any](path string, decode func(*xml.Decoder) (T, error)) (T, error) {
+	var zero T
 	info, err := os.Lstat(path)
 	if err != nil {
-		return nil, err
+		return zero, err
 	}
 	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("%s: JUnit report is not a regular file", path)
+		return zero, fmt.Errorf("%s: JUnit report is not a regular file", path)
 	}
-	file, err := os.Open(path)
+	file, err := openJUnitFile(path)
 	if err != nil {
-		return nil, err
+		return zero, err
 	}
 	defer file.Close()
+	if err := checkOpenedJUnit(file, info); err != nil {
+		return zero, err
+	}
 	const limit = 16 << 20
 	reader := &io.LimitedReader{R: file, N: limit + 1}
-	runs, err := decodeJUnit(xml.NewDecoder(reader))
+	value, err := decode(xml.NewDecoder(reader))
 	if reader.N <= 0 {
-		return nil, fmt.Errorf("%s: JUnit report exceeds %d bytes", path, limit)
+		return zero, fmt.Errorf("%s: JUnit report exceeds %d bytes", path, limit)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return zero, fmt.Errorf("%s: %w", path, err)
 	}
-	return runs, nil
+	return value, nil
+}
+
+func checkOpenedJUnit(file *os.File, expected os.FileInfo) error {
+	actual, err := file.Stat()
+	if err != nil {
+		return err
+	}
+	if !actual.Mode().IsRegular() || !os.SameFile(expected, actual) {
+		return fmt.Errorf("%s: JUnit report changed while opening", file.Name())
+	}
+	return nil
 }
 
 func decodeJUnit(decoder *xml.Decoder) ([]LawRun, error) {
-	token, err := nextJUnitToken(decoder)
+	input, err := decodeJUnitDocument(decoder, decodeSuites)
 	if err != nil {
 		return nil, err
+	}
+	return input.runs()
+}
+
+func decodeJUnitDocument[T any](decoder *xml.Decoder, decode func(*xml.Decoder, xml.StartElement) (T, error)) (T, error) {
+	var zero T
+	token, err := nextJUnitToken(decoder)
+	if err != nil {
+		return zero, err
 	}
 	root, ok := token.(xml.StartElement)
 	if !ok {
-		return nil, fmt.Errorf("expected JUnit root element")
+		return zero, fmt.Errorf("expected JUnit root element")
 	}
-	input, err := decodeSuites(decoder, root)
+	input, err := decode(decoder, root)
 	if err != nil {
-		return nil, err
+		return zero, err
 	}
 	if _, err := nextJUnitToken(decoder); err != io.EOF {
-		return nil, fmt.Errorf("unexpected content after JUnit report")
+		return zero, fmt.Errorf("unexpected content after JUnit report")
 	}
-	return input.runs()
+	return input, nil
 }
 
 func nextJUnitToken(decoder *xml.Decoder) (xml.Token, error) {
@@ -167,14 +195,19 @@ func (declared junitCounts) validate(cases []JUnitCase) error {
 	if len(cases) == 0 {
 		return fmt.Errorf("machine report has zero verdicts")
 	}
+	return declared.match(cases)
+}
+
+func (declared junitCounts) match(cases []JUnitCase) error {
 	var failures, errors, skipped int
 	for _, item := range cases {
-		switch {
-		case item.Error != nil:
+		if item.Error != nil {
 			errors++
-		case item.Failure != nil:
+		}
+		if item.Failure != nil {
 			failures++
-		case item.Skipped != nil:
+		}
+		if item.Skipped != nil {
 			skipped++
 		}
 	}

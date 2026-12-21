@@ -187,8 +187,13 @@ func prepareModule(root string, module inventory.Module) moduleResult {
 }
 
 func requireModule(root string, module inventory.Module) error {
-	if module.Language == "go" {
+	if module.Language == inventory.GoLanguage {
 		return requireFile(root, filepath.Join(module.Path, "go.mod"))
+	}
+	if module.Language == inventory.ExternalLanguage {
+		if err := requireExternalInputs(root, module); err != nil {
+			return err
+		}
 	}
 	info, err := os.Stat(filepath.Join(root, module.Path))
 	if err != nil {

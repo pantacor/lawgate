@@ -22,6 +22,13 @@ const DefaultBaseline = ".lawgate-readability"
 
 const DefaultLock = "LAWS.lock"
 
+const (
+	GoLanguage       = "go"
+	NodeLanguage     = "node"
+	ExternalLanguage = "external"
+)
+const ReportArgument = "{report}"
+
 type Readability struct {
 	Baseline string   `json:"baseline"`
 	Include  []string `json:"include,omitempty"`
@@ -71,6 +78,7 @@ type Module struct {
 	MachineBuild   *GoMachineBuild `json:"machine_build,omitempty"`
 	GenerateCheck  []string        `json:"generate_check,omitempty"`
 	TestCommand    []string        `json:"test_command,omitempty"`
+	TestFiles      []string        `json:"test_files,omitempty"`
 	SharedLaws     []string        `json:"shared_laws,omitempty"`
 	RequiredTests  []string        `json:"required_tests,omitempty"`
 	TimeoutSeconds *int            `json:"timeout_seconds,omitempty"`
@@ -313,10 +321,38 @@ func (module Module) validate() error {
 	if err := module.validateSharedLaws(); err != nil {
 		return err
 	}
+	if err := module.validateExternalTests(); err != nil {
+		return err
+	}
 	if err := module.validateGoCommands(); err != nil {
 		return err
 	}
 	return module.validateRequiredTests()
+}
+
+func (module Module) validateExternalTests() error {
+	if module.Language != ExternalLanguage {
+		if len(module.TestFiles) != 0 {
+			return fmt.Errorf("module %q: test_files requires external language", module.Path)
+		}
+		return nil
+	}
+	index := slices.Index(module.TestCommand, ReportArgument)
+	if index < 1 || slices.Contains(module.TestCommand[index+1:], ReportArgument) {
+		return fmt.Errorf("module %q: external test_command requires one %s argument after the executable", module.Path, ReportArgument)
+	}
+	if slices.Contains(module.TestCommand, "") {
+		return fmt.Errorf("module %q: external test_command has an empty argument", module.Path)
+	}
+	if len(module.TestFiles) == 0 {
+		return fmt.Errorf("module %q: external language requires test_files", module.Path)
+	}
+	for _, name := range module.TestFiles {
+		if !validPath(name) || name == "." {
+			return fmt.Errorf("module %q: invalid test file %q", module.Path, name)
+		}
+	}
+	return nil
 }
 
 // validateIdentity refuses an unusable module path, laws path or language.
@@ -326,7 +362,7 @@ func (module Module) validateIdentity() error {
 		return fmt.Errorf("invalid module path %q", module.Path)
 	case !validPath(module.Laws) || module.Laws == ".":
 		return fmt.Errorf("module %q: invalid laws path %q", module.Path, module.Laws)
-	case module.Language != "go" && module.Language != "node":
+	case !slices.Contains([]string{GoLanguage, NodeLanguage, ExternalLanguage}, module.Language):
 		return fmt.Errorf("module %q: unsupported language %q", module.Path, module.Language)
 	}
 	return nil
@@ -340,7 +376,7 @@ func (module Module) validateMachines() error {
 		return fmt.Errorf("module %q: machines must be true or false", module.Path)
 	case !*module.Machines && len(module.MachineCommand) > 0:
 		return fmt.Errorf("module %q: machine command requires machines", module.Path)
-	case module.missingNodeMachineCommand():
+	case module.missingMachineCommand():
 		return fmt.Errorf("module %q: missing machine command", module.Path)
 	}
 	return nil
@@ -403,8 +439,8 @@ func (module Module) validateSharedLaws() error {
 	return nil
 }
 
-func (module Module) missingNodeMachineCommand() bool {
-	machineModule := module.Language == "node" && *module.Machines
+func (module Module) missingMachineCommand() bool {
+	machineModule := module.Language != GoLanguage && *module.Machines
 	return machineModule && len(module.MachineCommand) == 0
 }
 
@@ -432,7 +468,7 @@ func (module Module) TestArgs() []string {
 	if len(module.TestCommand) > 0 {
 		return module.TestCommand
 	}
-	if module.Language == "node" {
+	if module.Language == NodeLanguage {
 		return []string{"node", "--test", "--test-reporter=tap"}
 	}
 	return []string{"go", "test", "-json", "-count=1", "./..."}
@@ -452,4 +488,14 @@ func (module Module) Commands() [][]string {
 		commands = append(commands, module.GenerateCheck)
 	}
 	return commands
+}
+
+// ReplaceReportArgument substitutes an external test command's report slot.
+// Omitting the replacement returns the arguments that may refer to inputs.
+func ReplaceReportArgument(args []string, replacement ...string) []string {
+	index := slices.Index(args, ReportArgument)
+	if index < 0 {
+		return args
+	}
+	return slices.Concat(args[:index], replacement, args[index+1:])
 }

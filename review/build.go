@@ -95,14 +95,14 @@ func (b *builder) module(module inventory.Module) {
 	if indexesMachines(module) {
 		b.readMachines(module)
 	}
-	if module.Language == "go" {
+	if module.Language == inventory.GoLanguage {
 		b.resolveAnchors(module)
 	}
 }
 
 func indexesMachines(module inventory.Module) bool {
 	declares := module.Machines != nil && *module.Machines
-	return declares && module.Language == "go"
+	return declares && module.Language == inventory.GoLanguage
 }
 
 func (b *builder) problem(problem Problem) {

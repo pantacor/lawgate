@@ -292,6 +292,10 @@ func (inputs *ruleInputs) approveOutsideIncludes(tree sourceTree, config invento
 // recordModule protects a module's gate files and loads every law document
 // it names, whatever the document's name or directory, scoped to the module.
 func (inputs *ruleInputs) recordModule(tree sourceTree, rules map[string]bool, module inventory.Module) error {
+	for _, name := range module.TestFiles {
+		rules[name] = true
+	}
+	inputs.configured = append(inputs.configured, module.TestFiles...)
 	documents := append([]string{module.Laws}, module.SharedLaws...)
 	var problems []error
 	for _, document := range documents {
@@ -300,13 +304,15 @@ func (inputs *ruleInputs) recordModule(tree sourceTree, rules map[string]bool, m
 	}
 	inputs.enforcers.required[module.Path] = module.RequiredTests
 	for _, command := range module.Commands() {
-		inputs.commands = append(inputs.commands, moduleCommand{module.Path, command})
+		entry := moduleCommand{module: module.Path, args: command}
+		entry.externalReport = module.Language == inventory.ExternalLanguage && slices.Equal(command, module.TestCommand)
+		inputs.commands = append(inputs.commands, entry)
 	}
-	if module.Language == "node" {
+	if module.Language == inventory.NodeLanguage {
 		inputs.enforcers.nodeModules = append(inputs.enforcers.nodeModules, module)
 	}
 	manifest := path.Join(module.Path, "package.json")
-	if module.Language == "node" && slices.Contains(tree.paths, manifest) {
+	if module.Language == inventory.NodeLanguage && slices.Contains(tree.paths, manifest) {
 		rules[manifest] = true
 	}
 	return errors.Join(problems...)

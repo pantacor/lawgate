@@ -42,6 +42,8 @@
         "cmd/lawgate/check_test.go",
         "cmd/lawgate/command_inputs_test.go",
         "cmd/lawgate/evidence_test.go",
+        "cmd/lawgate/external_inputs_test.go",
+        "cmd/lawgate/external_runner_test.go",
         "cmd/lawgate/freshness_test.go",
         "cmd/lawgate/init_test.go",
         "cmd/lawgate/linked_arguments_test.go",
@@ -69,7 +71,7 @@
         },
         {
           "reference": "github.com/pantacor/lawgate/cmd/lawgate.bitePhase.checkLaw",
-          "fingerprint": "6daf58f5ba229c4c82c39aa505fe10de7786a9e67589ee8ff44e7ebaff283619"
+          "fingerprint": "7643cc5f8b41b3f449f23fa7b6b65b66c43cb31d9a2c8005b84b152de44c1297"
         },
         {
           "reference": "github.com/pantacor/lawgate/cmd/lawgate.bitePhase.judge",
@@ -110,6 +112,8 @@
         "cmd/lawgate/check_test.go",
         "cmd/lawgate/command_inputs_test.go",
         "cmd/lawgate/evidence_test.go",
+        "cmd/lawgate/external_inputs_test.go",
+        "cmd/lawgate/external_runner_test.go",
         "cmd/lawgate/freshness_test.go",
         "cmd/lawgate/init_test.go",
         "cmd/lawgate/linked_arguments_test.go",
@@ -359,6 +363,8 @@
         "cmd/lawgate/check_test.go",
         "cmd/lawgate/command_inputs_test.go",
         "cmd/lawgate/evidence_test.go",
+        "cmd/lawgate/external_inputs_test.go",
+        "cmd/lawgate/external_runner_test.go",
         "cmd/lawgate/freshness_test.go",
         "cmd/lawgate/init_test.go",
         "cmd/lawgate/linked_arguments_test.go",

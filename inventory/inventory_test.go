@@ -45,6 +45,52 @@ func editConfig(old, replacement string) string {
 	return strings.Replace(validConfig, old, replacement, 1)
 }
 
+func TestExternalCommandRequiresReportArgumentAndTestFiles(t *testing.T) {
+	input := editConfig(`"language":"go"`, `"language":"external","test_files":["test.py"],"test_command":["runner","{report}"]`)
+	cases := map[string]string{
+		input: "",
+		strings.Replace(input, `"test_files":["test.py"],`, "", 1):                                       "requires test_files",
+		strings.Replace(input, `["test.py"]`, `["../test.py"]`, 1):                                       "invalid test file",
+		strings.Replace(input, `["runner","{report}"]`, `["runner"]`, 1):                                 "requires one",
+		strings.Replace(input, `["runner","{report}"]`, `["{report}","runner"]`, 1):                      "requires one",
+		strings.Replace(input, `"{report}"`, `"{report}","{report}"`, 1):                                 "requires one",
+		strings.Replace(input, `"machines":false`, `"machines":true`, 1):                                 "missing machine command",
+		strings.Replace(input, `"machines":false`, `"machines":true,"machine_command":["./machine"]`, 1): "",
+	}
+	for config, problem := range cases {
+		_, err := Decode(strings.NewReader(config))
+		if (err == nil) != (problem == "") {
+			t.Errorf("Decode(%s) = %v, want error containing %q", config, err, problem)
+			continue
+		}
+		if err != nil && !strings.Contains(err.Error(), problem) {
+			t.Errorf("Decode(%s) = %v, want error containing %q", config, err, problem)
+		}
+	}
+}
+
+func TestTestFilesAreOnlyForExternalRunners(t *testing.T) {
+	for _, language := range []string{"go", "node"} {
+		config := editConfig(`"language":"go"`, `"language":"`+language+`","test_files":["test.py"]`)
+		if _, err := Decode(strings.NewReader(config)); err == nil || !strings.Contains(err.Error(), "requires external language") {
+			t.Errorf("Decode(%s) = %v, want test_files rejection", config, err)
+		}
+	}
+}
+
+func TestExternalReportPlaceholderKeepsItsArgumentSlot(t *testing.T) {
+	input := editConfig(`"language":"go"`, `"language":"external","test_files":["test.go"],"test_command":["go","test","./...","-args","--junit","{report}","--verbose"]`)
+	config, err := Decode(strings.NewReader(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	args := config.Modules[0].Commands()[0]
+	assertArgs(t, args, "go test ./... -args --junit {report} --verbose")
+	assertArgs(t, ReplaceReportArgument(args, "/tmp/report.xml"), "go test ./... -args --junit /tmp/report.xml --verbose")
+	assertArgs(t, ReplaceReportArgument(args), "go test ./... -args --junit --verbose")
+	assertArgs(t, args, "go test ./... -args --junit {report} --verbose")
+}
+
 func TestLoadValidConfigurationAndDefaultCommands(t *testing.T) {
 	dir := t.TempDir()
 	if _, err := Load(dir); err == nil {

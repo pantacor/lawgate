@@ -35,6 +35,9 @@
 /cmd/lawgate/documentation.go @highercomve
 /cmd/lawgate/evidence.go @highercomve
 /cmd/lawgate/evidence_test.go @highercomve
+/cmd/lawgate/external_inputs_test.go @highercomve
+/cmd/lawgate/external_runner_test.go @highercomve
+/cmd/lawgate/external_tests.go @highercomve
 /cmd/lawgate/freshness.go @highercomve
 /cmd/lawgate/freshness_test.go @highercomve
 /cmd/lawgate/init.go @highercomve
@@ -168,11 +171,17 @@
 /report/html.go @highercomve
 /report/html_page.go @highercomve
 /report/junit.go @highercomve
+/report/junit_open_linux_test.go @highercomve
+/report/junit_open_other.go @highercomve
+/report/junit_open_unix.go @highercomve
+/report/junit_structure.go @highercomve
 /report/markdown.go @highercomve
 /report/read_junit.go @highercomve
 /report/read_junit_test.go @highercomve
 /report/report_test.go @highercomve
 /report/run.go @highercomve
+/report/test_junit.go @highercomve
+/report/test_junit_test.go @highercomve
 /resolve/bind.go @highercomve
 /resolve/resolve.go @highercomve
 /resolve/resolve_test.go @highercomve

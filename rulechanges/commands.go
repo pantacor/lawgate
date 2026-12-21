@@ -14,8 +14,9 @@ import (
 )
 
 type moduleCommand struct {
-	module string
-	args   []string
+	module         string
+	args           []string
+	externalReport bool
 }
 
 func (inputs *ruleInputs) markCommands(paths []string, result *classification) map[packageContext]bool {
@@ -32,6 +33,9 @@ func (inputs *ruleInputs) markCommand(command moduleCommand, paths []string, res
 	parsed, err := inventory.ParseGoCommand(command.module, command.args)
 	if err != nil {
 		return err
+	}
+	if command.externalReport {
+		parsed.Operands = inventory.ReplaceReportArgument(parsed.Operands)
 	}
 	inputs.configured = append(inputs.configured, command.markFiles(paths, result.rules, parsed.Operands)...)
 	if parsed.Subcommand == "" {
@@ -226,7 +230,11 @@ func (scan commandScan) markLocalPath(tree sourceTree, directory, operand string
 // symbolic link is refused even when Git lists only the link.
 func (command moduleCommand) markFiles(paths []string, rules map[string]bool, operands []string) []string {
 	var candidates []string
-	for _, argument := range command.args {
+	args := command.args
+	if command.externalReport {
+		args = inventory.ReplaceReportArgument(args)
+	}
+	for _, argument := range args {
 		name := path.Join(command.module, argument)
 		if slices.Contains(operands, argument) || !candidateCommandPath(name, argument) {
 			continue

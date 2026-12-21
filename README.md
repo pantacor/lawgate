@@ -2,8 +2,9 @@
 
 [![Law gate](https://github.com/pantacor/lawgate/actions/workflows/lawgate.yml/badge.svg)](https://github.com/pantacor/lawgate/actions/workflows/lawgate.yml) [![Website](https://github.com/pantacor/lawgate/actions/workflows/pages.yml/badge.svg)](https://pantacor.github.io/lawgate/)
 
-Lawgate runs repository rules against Go and Node modules and publishes the
-results as Markdown, HTML, and JUnit. It uses Go 1.25 and the standard library.
+Lawgate runs repository rules against Go, Node and external test suites and
+publishes the results as Markdown, HTML and JUnit. It uses Go 1.25 and the
+standard library.
 
 The website is at <https://pantacor.github.io/lawgate/>. It renders the guides
 in [`docs/`](docs/): the [User Guide](docs/USER_GUIDE.md),
@@ -229,12 +230,13 @@ repository root. Command arguments are arrays of strings run from the module.
 | Module field | Type | Meaning |
 | --- | --- | --- |
 | `path` | string | Required module directory, unique in the inventory. Use `"."` for the root. |
-| `language` | `"go"` or `"node"` | Required test runner type. |
+| `language` | `"go"`, `"node"` or `"external"` | Required test runner type. |
 | `laws` | string | Required path to this module's `LAWS.md`. |
 | `machines` | boolean | Required. Set to true when a machine report is expected. |
-| `machine_command` | array of strings | Allowed with `machines: true`. Defaults to `["go","run","./cmd/machine"]` for Go and is required for Node machine modules. Lawgate appends `-laws -junit FILE`. |
+| `machine_command` | array of strings | Allowed with `machines: true`. Defaults to `["go","run","./cmd/machine"]` for Go and is required for other machine modules. Lawgate appends `-laws -junit FILE`. |
 | `machine_build` | object | Required only when a Go module's `machine_command` is not a plain `go run`/`go test` invocation (a script, a Makefile target): `{"goos","goarch","tags","cgo_enabled"}` tells lawgate which build the runner uses, so machine discovery sees the same files. Refused otherwise. |
-| `test_command` | array of strings | Optional override. The Go default is `["go","test","-json","-count=1","./..."]` and the Node default is `["node","--test","--test-reporter=tap"]`. Overrides must emit the same evidence format. |
+| `test_command` | array of strings | Optional override for Go and Node. The defaults are `["go","test","-json","-count=1","./..."]` and `["node","--test","--test-reporter=tap"]`. Required for external modules, which write JUnit to the substituted `{report}` argument. |
+| `test_files` | array of strings | Required for external modules. Concrete repository-relative test inputs protected as rule files. |
 | `required_tests` | array of strings | Optional extra tests that must run to completion. For Go, use a test name or `import/path/TestName`. |
 | `shared_laws` | array of strings | Optional repository-relative paths to shared law documents. The same field and enforcer checks apply to every document. Every expected machine in the adopting module must report each shared machine law. Use `` machine `*` `` to name all adopting machines without naming a product-specific machine. |
 | `generate_check` | array of strings | Command and arguments to verify generated Go files, run from the module directory. Required when the module contains any Go file with a standard generation header. |

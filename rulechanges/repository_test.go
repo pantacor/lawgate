@@ -15,6 +15,36 @@ type gitFixture struct {
 	root string
 }
 
+func TestExternalTestFilesNeedOwnerReview(t *testing.T) {
+	fixture := newGitFixture(t)
+	files := map[string]string{
+		"lawgate.json":          `{"modules":[{"path":"python","language":"external","laws":"python/LAWS.md","machines":false,"test_command":["sh","run-tests","{report}"],"test_files":["python/test_wallet.py"]}]}`,
+		".github/CODEOWNERS":    "/python/LAWS.md " + requiredOwner + "\n",
+		"python/LAWS.md":        "# Wallet laws\n",
+		"python/run-tests":      "python -m pytest\n",
+		"python/test_wallet.py": "def test_wallet(): pass\n",
+		"python/{report}":       "unrelated file\n",
+	}
+	base := fixture.commit(files)
+	head := fixture.commit(map[string]string{"python/test_wallet.py": "# test removed\n"})
+	rules, err := RuleFiles(fixture.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	coverage := CheckOwners(fixture.root, rules.Files, requiredOwner, "github")
+	if coverage == nil || !strings.Contains(coverage.Error(), "python/test_wallet.py") {
+		t.Fatalf("check-codeowners missed the external test: %v", coverage)
+	}
+	if strings.Contains(coverage.Error(), "python/{report}") {
+		t.Fatalf("check-codeowners treated the report argument as an input: %v", coverage)
+	}
+	var audit bytes.Buffer
+	if err := Audit(fixture.root, base, head, &audit); err != nil {
+		t.Fatal(err)
+	}
+	assertAuditText(t, audit.String(), `rule file: "python/test_wallet.py"`)
+}
+
 func newGitFixture(t *testing.T) gitFixture {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {

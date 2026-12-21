@@ -29,6 +29,21 @@ func TestReadJUnitRejectsNonRegularInput(t *testing.T) {
 	readJUnitError(t, t.TempDir(), "JUnit report is not a regular file")
 }
 
+func TestOpenedJUnitRejectsDifferentFile(t *testing.T) {
+	expected, err := os.Stat(writeJUnitInput(t, "<testsuites/>"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := openJUnitFile(writeJUnitInput(t, "<testsuites/>"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	if err := checkOpenedJUnit(file, expected); err == nil || !strings.Contains(err.Error(), "changed while opening") {
+		t.Fatalf("checkOpenedJUnit = %v, want different-file rejection", err)
+	}
+}
+
 func writeJUnitInput(t *testing.T, content string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "report.xml")

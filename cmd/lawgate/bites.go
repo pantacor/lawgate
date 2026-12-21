@@ -131,7 +131,7 @@ func (phase bitePhase) checkDocument(doc lawDocument) {
 // checkLaw mutates the subject of a Go-test law and reruns every other test
 // or script enforcer with LAWGATE_BITE.
 func (phase bitePhase) checkLaw(doc string, law lawsdoc.LawPlan) {
-	goModule := phase.module.Language == "go"
+	goModule := phase.module.Language == inventory.GoLanguage
 	for _, enforcer := range law.Enforcers {
 		mutated := goModule && enforcer.Kind == lawsdoc.Test
 		if !enforcer.CanBite() || mutated {
@@ -166,9 +166,23 @@ func (phase bitePhase) checkEnforcer(doc string, law lawsdoc.LawPlan, enforcer l
 	}
 	switch enforcer.Kind {
 	case lawsdoc.Test:
+		if phase.module.Language == inventory.ExternalLanguage {
+			phase.checkExternalBite(law, item)
+			return
+		}
 		phase.checkTest(item)
 	case lawsdoc.Script:
 		phase.checkScript(item)
+	}
+}
+
+func (phase bitePhase) checkExternalBite(law lawsdoc.LawPlan, item biteCase) {
+	hasScript := slices.ContainsFunc(law.Enforcers, func(enforcer lawsdoc.Enforcer) bool {
+		return enforcer.Kind == lawsdoc.Script
+	})
+	if !hasScript {
+		detail := "external test requires a script witness or a documented Bites: not yet. gap"
+		phase.add(verdict{Name: item.name(), Status: failed, Detail: detail})
 	}
 }
 
@@ -411,7 +425,7 @@ func (phase bitePhase) failureText(run biteRun, name string) string {
 	if text := strings.TrimSpace(run.stderr); text != "" {
 		return text
 	}
-	if phase.module.Language == "go" {
+	if phase.module.Language == inventory.GoLanguage {
 		return goTestText(run.stdout)
 	}
 	return ""

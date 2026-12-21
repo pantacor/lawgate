@@ -36,7 +36,7 @@ func checkLawsDoc(root string, module inventory.Module, result *moduleResult) {
 func lawsDocInputs(root string, module inventory.Module, result *moduleResult) (lawsdoc.Inputs, error) {
 	machines, required := machineLaws(result.Machines, result.SharedLaws)
 	input := lawsdoc.Inputs{RepoRoot: root, DocPath: module.Laws, Machines: machines, Required: required}
-	if module.Language == "go" {
+	if module.Language == inventory.GoLanguage {
 		return bindGoTests(root, module, result, input)
 	}
 	input.CheckTest = func(_, name string) error { return result.TestRuns.require(name) }
