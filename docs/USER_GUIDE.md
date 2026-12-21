@@ -155,8 +155,9 @@ Case IDs are `classname::name`, or just `name` when `classname` is empty.
 Use unqualified attributes for case IDs and report totals.
 The class cannot contain `::` or end in `:`. A name without a class cannot
 contain `::`. IDs must be unique across the report. Lawgate combines pytest's
-separate assertion failure and teardown error for the same case in one suite
-and retains both diagnostics. Use exit 0 for success and exit 1 for failures
+separate assertion failure and teardown error for the same case in one suite.
+It also retains both diagnostics when a skipped case has a teardown error.
+Use exit 0 for success and exit 1 for failures
 recorded in the report. A JUnit `error` is an infrastructure failure.
 Missing, skipped or failed named cases fail the gate. A crashed runner or
 missing, malformed or inconsistent report also fails the gate.

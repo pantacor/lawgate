@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/pantacor/lawgate/inventory"
 )
@@ -70,6 +71,26 @@ func TestExternalRunnerReportsCompletedAssertions(t *testing.T) {
 			assertReport(t, directory, "001.xml", "assertion failed")
 			assertReportLacks(t, directory, "did not run to completion")
 		})
+	}
+}
+
+func TestExternalRunnerReportsSkipAndTeardownError(t *testing.T) {
+	root := t.TempDir()
+	result := externalCase("TestLaw", "<skipped>skipped payment</skipped><error>teardown failed</error>")
+	module := writeExternalFixture(t, root, "python", result, "1")
+	writeConfig(t, root, []inventory.Module{module})
+	directory, err := runCheck(t, root)
+	if err == nil {
+		t.Fatal("gate accepted a skipped test with a teardown error")
+	}
+	assertReport(t, directory, "001.xml", "skipped payment", "teardown failed", "<error")
+}
+
+func TestExternalDiagnosticTailPreservesUTF8(t *testing.T) {
+	detail := strings.Repeat("é", externalDetailLimit)
+	tail := externalDetailTail(detail, externalDetailLimit-1)
+	if !utf8.ValidString(tail) || len(tail) != externalDetailLimit-2 {
+		t.Fatalf("truncated diagnostic is invalid or has unexpected length %d", len(tail))
 	}
 }
 

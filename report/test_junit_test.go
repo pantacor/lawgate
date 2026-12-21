@@ -40,6 +40,23 @@ func requireJUnitMessage(t *testing.T, message *JUnitMsg, body string) {
 	}
 }
 
+func TestReadTestJUnitAcceptsPytestSkipAndTeardownError(t *testing.T) {
+	content := `<testsuites tests="1" errors="1" skipped="1">
+		<testsuite name="pytest" tests="1" errors="1" failures="0" skipped="1">
+			<testcase classname="test_wallet" name="test_payment">
+				<skipped type="pytest.skip" message="wallet unavailable">skip detail</skipped>
+				<error message="teardown failed">teardown detail</error>
+			</testcase>
+		</testsuite>
+	</testsuites>`
+	cases, err := ReadTestJUnit(writeJUnitInput(t, content))
+	if err != nil || len(cases) != 1 {
+		t.Fatalf("ReadTestJUnit = %v, %v, want one case", cases, err)
+	}
+	requireJUnitMessage(t, cases[0].Skipped, "skip detail")
+	requireJUnitMessage(t, cases[0].Error, "teardown detail")
+}
+
 func TestReadTestJUnitAcceptsSingleSuiteAndUnambiguousIDs(t *testing.T) {
 	content := `<testsuite tests="2"><testcase name="one"/><testcase classname="a" name=":b::c"/></testsuite>`
 	cases, err := ReadTestJUnit(writeJUnitInput(t, content))
@@ -52,8 +69,8 @@ func TestReadTestJUnitAcceptsSingleSuiteAndUnambiguousIDs(t *testing.T) {
 }
 
 func TestReadTestJUnitIgnoresQualifiedIdentityAndTotals(t *testing.T) {
-	content := `<testsuite xmlns:meta="urn:metadata" tests="1" meta:tests="0">
-		<testcase name="payment" classname="wallet" meta:name="other" meta:classname="other"/>
+	content := `<testsuite xmlns="urn:junit" xmlns:meta="urn:metadata" tests="1" meta:tests="0">
+		<testcase xmlns="" name="payment" classname="wallet" meta:name="other" meta:classname="other"/>
 	</testsuite>`
 	cases, err := ReadTestJUnit(writeJUnitInput(t, content))
 	if err != nil || len(cases) != 1 {
@@ -66,6 +83,8 @@ func TestReadTestJUnitIgnoresQualifiedIdentityAndTotals(t *testing.T) {
 
 func TestReadTestJUnitRejectsInvalidEvidence(t *testing.T) {
 	cases := map[string]string{
+		`<testsuite><testcase xmlns:m="" m:name="one"/></testsuite>`:                                            "empty JUnit namespace binding",
+		`<testsuite xmlns:m=""><testcase m:name="one"/></testsuite>`:                                            "empty JUnit namespace binding",
 		`<testsuite><testcase name="one" name="two"/></testsuite>`:                                              "duplicate JUnit attribute",
 		`<testsuite xmlns:m="urn:meta"><testcase m:name="one"/></testsuite>`:                                    "invalid JUnit testcase name",
 		`<testsuite xmlns:a="urn:meta" xmlns:b="urn:meta"><testcase name="one" a:id="1" b:id="2"/></testsuite>`: "duplicate JUnit attribute",

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/pantacor/lawgate/inventory"
 	"github.com/pantacor/lawgate/report"
@@ -90,6 +91,8 @@ func checkExternalExit(result *moduleResult, items []verdict, err error) {
 	result.recordError("test command", err)
 }
 
+const externalDetailLimit = 4096
+
 func externalTestVerdict(test report.JUnitCase) verdict {
 	item := verdict{Name: test.Name, Status: passed}
 	switch {
@@ -97,24 +100,36 @@ func externalTestVerdict(test report.JUnitCase) verdict {
 		item.Status, item.Detail = infrastructure, externalErrorDetail(test)
 	case test.Failure != nil:
 		detail := externalTestDetail(test.Failure, "runner reported a JUnit failure without details")
-		item.Status, item.Detail = failed, testDetail(detail)
+		item.Status, item.Detail = failed, externalDetailTail(detail, externalDetailLimit)
 	case test.Skipped != nil:
 		detail := externalTestDetail(test.Skipped, "")
-		item.Status, item.Detail = skipped, testDetail(detail)
+		item.Status, item.Detail = skipped, externalDetailTail(detail, externalDetailLimit)
 	}
 	return item
 }
 
 func externalErrorDetail(test report.JUnitCase) string {
 	detail := externalTestDetail(test.Error, "runner reported a JUnit error without details")
-	if test.Failure != nil {
-		assertion := externalTestDetail(test.Failure, "runner reported a JUnit failure without details")
-		const half = 2047
-		assertion = assertion[max(0, len(assertion)-half):]
-		detail = detail[max(0, len(detail)-half):]
-		return assertion + "\n" + detail
+	var prior string
+	switch {
+	case test.Failure != nil:
+		prior = externalTestDetail(test.Failure, "runner reported a JUnit failure without details")
+	case test.Skipped != nil:
+		prior = externalTestDetail(test.Skipped, "runner reported a skipped JUnit testcase")
 	}
-	return testDetail(detail)
+	if prior == "" {
+		return externalDetailTail(detail, externalDetailLimit)
+	}
+	const half = (externalDetailLimit - 1) / 2
+	return externalDetailTail(prior, half) + "\n" + externalDetailTail(detail, half)
+}
+
+func externalDetailTail(detail string, limit int) string {
+	start := max(0, len(detail)-limit)
+	for start < len(detail) && !utf8.RuneStart(detail[start]) {
+		start++
+	}
+	return detail[start:]
 }
 
 func externalTestDetail(message *report.JUnitMsg, fallback string) string {

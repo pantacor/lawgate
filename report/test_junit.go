@@ -113,6 +113,9 @@ func mergeSuiteCases(cases []JUnitCase) ([]JUnitCase, error) {
 
 // Pytest reports a failed assertion and its teardown error as two cases.
 func mergeTeardownError(prior *JUnitCase, next JUnitCase) bool {
+	if prior.Skipped != nil || next.Skipped != nil {
+		return false
+	}
 	assertionOnly := prior.Failure != nil && prior.Error == nil
 	if assertionOnly && next.Error != nil {
 		prior.Error = next.Error
@@ -132,19 +135,23 @@ func (raw testCase) result() (JUnitCase, error) {
 		return JUnitCase{}, err
 	}
 	outcomes := len(raw.Failure) + len(raw.Error) + len(raw.Skipped)
-	if outcomes > 1 {
+	skipWithTeardownError := len(raw.Error) == 1 && len(raw.Skipped) == 1
+	supportedPair := outcomes == 2 && skipWithTeardownError
+	if outcomes > 1 && !supportedPair {
 		return JUnitCase{}, fmt.Errorf("multiple JUnit outcomes for test %q", name)
 	}
 	result := JUnitCase{Name: name, Classname: raw.Classname}
-	switch {
-	case len(raw.Failure) != 0:
-		result.Failure = &raw.Failure[0]
-	case len(raw.Error) != 0:
-		result.Error = &raw.Error[0]
-	case len(raw.Skipped) != 0:
-		result.Skipped = &raw.Skipped[0]
-	}
+	result.Failure = firstJUnitMessage(raw.Failure)
+	result.Error = firstJUnitMessage(raw.Error)
+	result.Skipped = firstJUnitMessage(raw.Skipped)
 	return result, nil
+}
+
+func firstJUnitMessage(messages []JUnitMsg) *JUnitMsg {
+	if len(messages) == 0 {
+		return nil
+	}
+	return &messages[0]
 }
 
 func (raw testCase) identifier() (string, error) {

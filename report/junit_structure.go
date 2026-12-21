@@ -46,6 +46,9 @@ func junitAttributes(attributes []xml.Attr) ([]xml.Attr, error) {
 	unqualified := attributes[:0]
 	for _, attribute := range attributes {
 		name := attribute.Name
+		if name.Space == "xmlns" && attribute.Value == "" {
+			return nil, fmt.Errorf("empty JUnit namespace binding for prefix %q", name.Local)
+		}
 		if seen[name] {
 			return nil, fmt.Errorf("duplicate JUnit attribute %q", name.Local)
 		}

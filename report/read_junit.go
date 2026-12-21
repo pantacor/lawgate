@@ -201,12 +201,13 @@ func (declared junitCounts) validate(cases []JUnitCase) error {
 func (declared junitCounts) match(cases []JUnitCase) error {
 	var failures, errors, skipped int
 	for _, item := range cases {
-		switch {
-		case item.Error != nil:
+		if item.Error != nil {
 			errors++
-		case item.Failure != nil:
+		}
+		if item.Failure != nil {
 			failures++
-		case item.Skipped != nil:
+		}
+		if item.Skipped != nil {
 			skipped++
 		}
 	}
