@@ -53,10 +53,11 @@ go vet ./...
 go test -race -count=1 ./...
 ```
 
-`gofmt -l .` must print nothing. CI formats and vets the same packages,
-then runs the race tests through `.github/workflows/test-go.sh`. That runner
-executes the `cmd/lawgate` tests in separate groups to overlap their
-subprocess work.
+`gofmt -l .` must print nothing. CI checks formatting and runs vet before
+running the race tests. To run the same race suite locally, use
+`bash .github/workflows/test-go.sh`. On Linux with more than four available
+logical CPUs and the required session utilities, it runs the `cmd/lawgate`
+tests in separate processes. Otherwise it uses the Go test command above.
 
 `example/` is a separate module, so `go test ./...` at the root does not run
 its tests. Run them from inside it, or run the gate:
@@ -129,9 +130,9 @@ Fix the code. Do not add the file to the baseline.
 ## Change a rule
 
 These files are rule files: `LAWS.md`, `example/LAWS.md`, `lawgate.json`,
-`.lawgate-readability`, `.github/CODEOWNERS`, the CI workflows and their test runner, the
-templates, and the Go packages that declare or enforce a law. The owner
-reviews every change to one.
+`.lawgate-readability`, `.github/CODEOWNERS`, the CI workflows and their test
+runner, the templates, and the Go packages that declare or enforce a law.
+The owner reviews every change to one.
 
 - Do not add, remove, weaken or reword a law without the owner's approval.
 - A law comes from a document or a dated owner decision. Do not invent one.

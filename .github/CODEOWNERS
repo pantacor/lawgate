@@ -7,6 +7,7 @@
 /.github/CODEOWNERS @highercomve
 /.github/workflows/lawgate.yml @highercomve
 /.github/workflows/pages.yml @highercomve
+/.github/workflows/test-go-smoke.py @highercomve
 /.github/workflows/test-go.sh @highercomve
 /.lawgate-readability @highercomve
 /LAWS.lock @highercomve
