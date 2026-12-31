@@ -7,6 +7,8 @@
 /.github/CODEOWNERS @highercomve
 /.github/workflows/lawgate.yml @highercomve
 /.github/workflows/pages.yml @highercomve
+/.github/workflows/test-go-smoke.py @highercomve
+/.github/workflows/test-go.sh @highercomve
 /.lawgate-readability @highercomve
 /LAWS.lock @highercomve
 /LAWS.md @highercomve
@@ -46,6 +48,7 @@
 /cmd/lawgate/lock.go @highercomve
 /cmd/lawgate/lock_overlay.go @highercomve
 /cmd/lawgate/lock_reapproval.go @highercomve
+/cmd/lawgate/lock_reapproval_test.go @highercomve
 /cmd/lawgate/lock_replay.go @highercomve
 /cmd/lawgate/lock_test.go @highercomve
 /cmd/lawgate/main.go @highercomve
@@ -53,6 +56,8 @@
 /cmd/lawgate/owner_notes_test.go @highercomve
 /cmd/lawgate/owners_test.go @highercomve
 /cmd/lawgate/phases_test.go @highercomve
+/cmd/lawgate/progress.go @highercomve
+/cmd/lawgate/progress_test.go @highercomve
 /cmd/lawgate/repository.go @highercomve
 /cmd/lawgate/review.go @highercomve
 /cmd/lawgate/runners.go @highercomve
@@ -169,6 +174,7 @@
 /render/text.go @highercomve
 /report/gate.go @highercomve
 /report/html.go @highercomve
+/report/html_layout.go @highercomve
 /report/html_page.go @highercomve
 /report/junit.go @highercomve
 /report/junit_open_linux_test.go @highercomve
@@ -262,6 +268,7 @@
 /rulechanges/packages.go @highercomve
 /rulechanges/pattern.go @highercomve
 /rulechanges/pattern_test.go @highercomve
+/rulechanges/read_object_test.go @highercomve
 /rulechanges/references.go @highercomve
 /rulechanges/repository_test.go @highercomve
 /rulechanges/snapshot.go @highercomve
